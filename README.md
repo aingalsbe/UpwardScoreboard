@@ -1,23 +1,24 @@
 # UpwardScoreboard
 
-Live youth-basketball scoreboard and venue display suite for **Upward Basketball and Cheer** at Lenexa Baptist Church — running in production at **https://upward.hipfog.com** (current release: **v1.1.0**).
+Live youth-basketball scoreboard and venue display suite for **Upward Basketball and Cheer** at Lenexa Baptist Church — running in production at **https://upward.hipfog.com** (current release: **v1.1.1**).
 
-A volunteer scorekeeper on the bench taps big buttons on a phone or tablet, and scores, clocks, and buzzers stay synchronized in real time across gym court TVs, optional OBS stream overlays, and the lobby display.
+A volunteer scorekeeper on the bench taps big buttons on an iPad or phone, and scores, clocks, and buzzers stay synchronized in real time across gym court TVs, optional OBS stream overlays, and the lobby display.
 
-- **Scorekeeper** (`/score/<court>`): mobile-first bench controller unlocked via weekly court QR code or court PIN (12 h session). Games run 6 periods × 6:00 (3 per half, auto-advance at 0:00, auto-end at final 0:00, no overtime, no fouls). K–2nd Grade keeps clock, period, and possession only (scores hidden); Full court / 5th–6th Grade adds 1 timeout per team per half and a manual buzzer.
-- **Court TVs & OBS Overlays** (`/fullcourt`, `/westcourt`, `/eastcourt`, `/split`, `/<court>court/overlay`): full-screen gym boards, split West+East view, and transparent OBS scorebugs using season colors (light home / dark away; "Swap colors" flips) and team/cheer mascot logos. Plays a 3 s auto-buzzer at period 0:00 (and 5 s during practice clocks); see [SETUP.md](SETUP.md) for the kiosk `--autoplay-policy=no-user-gesture-required` flag.
-- **Lobby TV** (`/lobby`): live game + next game per court, halftime roll-up, cheer squad per time slot, locker rooms, and coaches. Defaults to the next game day in `America/Chicago` (today if today has games).
-- **Practice TVs** (`/practice/basketball`, `/practice/cheer`): Mon–Thu practice schedules (basketball rotates at the `:30` mark before each slot). Defaults to the next day with slots of that kind.
-- **Practice clocks (v1.1.0)**: automatic synchronized **DEVO** (25:00) and **PRACTICE ENDS** (60:00) countdowns with 5 s buzzers on all idle court TVs during scheduled basketball practice hours, with Admin Pause/Resume/Restart controls.
-- **Admin** (`/admin`, `/admin/practice`): teams (grade + gender), season colors, logos, courts and printable weekly QR sheets, schedule & rescheduling (with conflict warnings), cheer squads, practice week editor, live game controls, Practice clocks card, and CSV import/export.
+- **Venue Hub** (`/`): responsive launchpad for Scorekeeper courts, Court TVs & Split TV, Lobby & Practice TVs, and Admin.
+- **Scorekeeper** (`/score/<court>`): iPad-first bench controller (zero-scroll 3-column `Home | Clock | Away` in landscape, 2-column in portrait, sticky clock bar on phones) unlocked via weekly court QR code or court PIN (12 h session) with explicit **Sign out**. Games run 6 periods × 6:00 (3 per half, auto-advance at 0:00, auto-end at final 0:00 with a **Game Complete — Final Score** summary card, no overtime, no fouls). Includes modal **Set clock…**, **"← Back to games"** when untouched, K–2nd Grade score-free mode, and Full court / 5th–6th Grade timeouts + manual buzzer.
+- **Court TVs & OBS Overlays** (`/fullcourt`, `/westcourt`, `/eastcourt`, `/split`, `/<court>court/overlay`): full-screen gym boards, split West+East view, and transparent OBS scorebugs using season colors (light home / dark away; "Swap colors" flips), dynamic season-tinted Spirit Night accents (toggleable live in Admin via **Festive look**), and team/cheer mascot logos. Plays a multi-voice arena-horn TV buzzer (3 s at period 0:00, 5 s during practice clocks; `/split` mutes the East iframe's practice buzz to avoid double-playing); see [SETUP.md](SETUP.md) for the kiosk `--autoplay-policy=no-user-gesture-required` flag.
+- **Lobby TV** (`/lobby`): live game + next game per court, halftime roll-up, cheer squad per time slot, locker rooms, coaches, and clear **CANCELLED** banners/badges for cancelled games or whole cancelled game days. Defaults to the next game day in `America/Chicago` (today if today has games).
+- **Practice TVs** (`/practice/basketball`, `/practice/cheer`): Mon–Thu practice schedules (basketball rotates at the `:30` mark before each slot; cheer shows the night's `6:00–7:00 PM` range in the header and per-card badges only for exception times such as Spirit Squad `6:30–7:30 PM`), plus **PRACTICE CANCELLED** banners on blacked-out dates. Defaults to the next day with slots of that kind.
+- **Practice clocks (v1.1.0 / v1.1.1)**: automatic synchronized **DEVO** (25:00) and **PRACTICE ENDS** (60:00) countdowns with 5 s arena-horn buzzers on all idle court TVs during scheduled basketball practice hours (automatically silenced on blacked-out practice nights), with Admin Pause/Resume/Restart, live connected TV count, and **Test Buzzer**.
+- **Admin** (`/admin`, `/admin/practice`): Today dashboard scoped to the active/next game day with live clocks/presence, per-court **Test Buzzer**, 1-click Cancel/Restore (per game or whole game day), and Practice Clocks controls; Schedule filters (Weekend/Date, Court, Grade, Status, Search), division-filtered team pickers, and conflict warnings; Practice week editor with 12-hour slots, cheer times, roster coverage, and 1-click Practice Night blackouts; Teams, Cheer squads, Season colors & Festive look toggle, printable weekly QR sheets, and CSV import/export.
 
-One Node/TypeScript container + Postgres. See [docs/releases/v1.1.0-report.md](docs/releases/v1.1.0-report.md), [SETUP.md](SETUP.md), [DEMO.md](DEMO.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/POC.md](docs/POC.md), and [docs/PLAN.md](docs/PLAN.md).
+One Node/TypeScript container + Postgres. See [docs/releases/v1.1.1-report.md](docs/releases/v1.1.1-report.md), [docs/releases/v1.1.0-report.md](docs/releases/v1.1.0-report.md), [SETUP.md](SETUP.md), [DEMO.md](DEMO.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/POC.md](docs/POC.md), and [docs/PLAN.md](docs/PLAN.md).
 
 ## Production URLs
 
 | Screen | URL |
 |---|---|
-| Court picker | https://upward.hipfog.com/ |
+| Venue Hub | https://upward.hipfog.com/ |
 | Admin | https://upward.hipfog.com/admin (password = `ADMIN_PASSWORD`) |
 | Admin — Practice schedule | https://upward.hipfog.com/admin/practice |
 | Full Court (Scorekeeper / TV / Overlay) | https://upward.hipfog.com/score/full · https://upward.hipfog.com/fullcourt · https://upward.hipfog.com/fullcourt/overlay |
@@ -34,21 +35,21 @@ One Node/TypeScript container + Postgres. See [docs/releases/v1.1.0-report.md](d
 
 Game-day flow: in Admin → Today press **Start on court** for a game (or let the scorekeeper scan the weekly court QR code / enter the court PIN and pick today's game). The TV for that court switches live without a refresh.
 
-## Practice clocks (v1.1.0)
+## Practice clocks (v1.1.0 / v1.1.1)
 
-On scheduled basketball practice nights (Mon–Thu, non-empty 1-hour slots), every court TV (`/westcourt`, `/eastcourt`, `/fullcourt`, and both halves of `/split`) automatically switches from idle to practice mode at the exact slot start time. The screen shows the slot header, a banner of all teams practicing in that hour, and two synchronized countdown clocks running together: **DEVO** (25:00) and **PRACTICE ENDS** (60:00). Each clock buzzes for 5 s on every court TV at 0:00 (DEVO shows `"Devo time!"` for 10 s after reaching 0, then `00:00`), and both restart automatically at the next slot. After the last slot's END 0:00, TVs return to idle. Any court with an active game stays in game mode without practice buzzes. In Admin → Today, a **Practice clocks** card appears during active slots with **Pause/Resume** and **Restart** controls; pause and restart state is persisted in `settings` (`practice_clock`) scoped to the current hour so it survives server restarts.
+On scheduled basketball practice nights (Mon–Thu, non-empty 1-hour slots), every court TV (`/westcourt`, `/eastcourt`, `/fullcourt`, and both halves of `/split`) automatically switches from idle to practice mode at the exact slot start time. The screen shows the slot header, a banner of all teams practicing in that hour, and two synchronized countdown clocks running together: **DEVO** (25:00) and **PRACTICE ENDS** (60:00). Each clock buzzes for 5 s on every court TV at 0:00 (DEVO shows `"Devo time!"` for 10 s after reaching 0, then `00:00`), and both restart automatically at the next slot. After the last slot's END 0:00, TVs return to idle. Any court with an active game stays in game mode without practice buzzes, and any date marked as a **Practice Night blackout** in `/admin/practice` silences court TV practice clocks and buzzers for that date. In Admin → Today, the **Practice clocks** card displays connected TV counts, **Test Buzzer**, and (during active slots) **Pause/Resume** and **Restart** controls; pause and restart state is persisted in `settings` (`practice_clock`) scoped to the current hour so it survives server restarts.
 
 ## Lobby
 
-With no `?date=` and no `?day=`, the lobby (and `GET /api/public/schedule`, and a `role=schedule` socket with no day or date) opens on the next game day in `America/Chicago`: **today** if today has any games, otherwise the earliest later date that has games. If nothing is scheduled from today on, it stays on **today** and shows the "No games today" screen with the next-event line. It does not open on a past day's finals.
+With no `?date=` and no `?day=`, the lobby (and `GET /api/public/schedule`, and a `role=schedule` socket with no day or date) opens on the next game day in `America/Chicago`: **today** if today has any games (including cancelled games so weather notices stay visible), otherwise the earliest later date that has games. If nothing is scheduled from today on, it stays on **today** and shows the "No games today" screen with the next-event line. It does not open on a past day's finals.
 
-A lobby left on that automatic day keeps it for the whole league-local day, including after the last game goes final, and moves to the next game day at midnight Central. If an admin adds a game on an earlier upcoming day, the lobby moves to that day on the next schedule refresh. `?date=`, `?day=fri|sat`, and `?at=` demo mode do not move on their own. The header shows the weekday and tip-off (dated for future days, e.g. `FRI JAN 15 · 5:15 PM`).
+A lobby left on that automatic day keeps it for the whole league-local day, including after the last game goes final, and moves to the next game day at midnight Central. If an admin adds a game on an earlier upcoming day, the lobby moves to that day on the next schedule refresh. `?date=`, `?day=fri|sat`, and `?at=` demo mode do not move on their own. The header shows the weekday and tip-off (dated for future days, e.g. `FRI JAN 15 · 5:15 PM`). Individual cancelled games display a `CANCELLED` badge and optional reason; a whole cancelled game day displays a prominent `GAMES CANCELLED` banner.
 
 ## Practice TVs
 
-With no `?day=`, each practice screen opens on the next day that has slots of **its** kind (basketball or cheer): today if today's weekday has those slots, otherwise the next date within a week whose weekday does. `GET /api/public/practice` also sends `display` for the next day that has slots of either kind. Today stays up for the whole league-local day: before the window it previews the night (`Starts 5:00 PM`), and after the window it keeps the schedule up (`Last practice slot tonight`) instead of going idle. It moves on at midnight Central, when the 60-second poll sees the new date.
+With no `?day=`, each practice screen opens on the next day that has slots of **its** kind (basketball or cheer): today if today's weekday has those slots, otherwise the next date within a week whose weekday does. `GET /api/public/practice` also sends `display` for the next day that has slots of either kind. Today stays up for the whole league-local day: before the window it previews the night (`Starts 5:00 PM` for basketball, `Starts 6:00 PM` for cheer), and after the window it keeps the schedule up (`Last practice slot tonight`) instead of going idle. It moves on at midnight Central, when the 60-second poll sees the new date.
 
-A future practice day (Friday looking at Monday) previews that weekday: header `MONDAY` or `MONDAY CHEER`, every slot paging at 12 seconds, `Starts Monday 5:00 PM`, and no current slot. If that screen's kind has no slots at all, it stays on today and shows `"No practice right now"`. `?day=mon` through `thu` wins over the default; `?at=HH:MM` alone keeps today and the previous window (idle outside 60 minutes before through 15 minutes after).
+A future practice day (Friday looking at Monday) previews that weekday: header `MONDAY` or `MON JAN 4 CHEER · 6:00–7:00 PM`, every slot paging at 12 seconds, `Starts Monday 5:00 PM` / `Starts Monday 6:00 PM`, and no current slot. Cheer cards only show an exception time badge when a squad practices outside the night's default cheer window (e.g., Spirit Squad `6:30–7:30 PM`). If the displayed date has a **Practice Night blackout** (set in `/admin/practice`), the TV shows a prominent `PRACTICE CANCELLED` banner with the optional reason. If that screen's kind has no slots at all, it stays on today and shows `"No practice right now"`. `?day=mon` through `thu` wins over the default; `?at=HH:MM` alone keeps today and the previous window (idle outside 60 minutes before through 15 minutes after).
 
 ## Run it locally
 
@@ -79,7 +80,7 @@ Production runs from the repo's `Dockerfile` against managed Postgres (`DATABASE
 - `TRUST_PROXY=true` (when behind a reverse proxy / TLS terminator)
 - `TZ=America/Chicago` (controls schedule/CSV times, tickers, and practice clocks)
 
-Never commit `.env`, and never set `SCOREBOARD_TEST_CLOCK` / `SCOREBOARD_TEST_NOW` in production (the server refuses to boot if set under a production `NODE_ENV`). See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [SETUP.md](SETUP.md) for backup, restore, and court TV kiosk setup.
+Never commit `.env`, always set a non-default `SESSION_SECRET` in production (the server refuses to boot with the dev fallback when `NODE_ENV` is production-like), and never set `SCOREBOARD_TEST_CLOCK` / `SCOREBOARD_TEST_NOW` in production (the server refuses to boot if set under a production `NODE_ENV`). Use `scripts/backup-db.sh` (Linux/macOS) or `scripts/backup-db.ps1` (Windows) for timestamped `pg_dump` backups with automatic retention. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [SETUP.md](SETUP.md) for backup, restore, and court TV kiosk setup.
 
 ## Real 2027 season
 
@@ -117,7 +118,7 @@ The Docker build runs the unit tests and fails the image build if any fail. Indi
 
 ## Upgrading an existing database
 
-Migrations run automatically and idempotently on server startup — no wipe is needed (`court-1`/`court-2` rename, `full` court conflict rules, 6×6:00 period migration for scheduled games, practice schedule tables, reschedule audit log, and hex color normalization). Take a `pg_dump` before upgrading (see [SETUP.md](SETUP.md)). For a fresh local demo seed, run `docker compose down -v`.
+Migrations run automatically and idempotently on server startup — no wipe is needed (`court-1`/`court-2` rename, `full` court conflict rules, 6×6:00 period migration for scheduled games, practice schedule tables, reschedule audit log, hex color normalization, and in **v1.1.1**: `games.cancelled_at`/`cancel_reason`, `practice_days.cheer_start`/`cheer_end`, `practice_slots.end_time`, `practice_blackouts`, and `settings.festive_look`). Take a backup with `scripts/backup-db.sh` or `scripts/backup-db.ps1` before upgrading (see [SETUP.md](SETUP.md)). For a fresh local demo seed, run `docker compose down -v`.
 
 ## Who edits what
 
@@ -125,6 +126,7 @@ UI look and feel lives in `public/*.css` and `public/*.html`. Application logic 
 
 ## Releases & documentation
 
+- **v1.1.1 Pre-Season Polish & UX Release Report**: [docs/releases/v1.1.1-report.md](docs/releases/v1.1.1-report.md)
 - **v1.1.0 Build & QA Report**: [docs/releases/v1.1.0-report.md](docs/releases/v1.1.0-report.md)
 - **Setup & Operations**: [SETUP.md](SETUP.md), [DEMO.md](DEMO.md)
 - **Architecture & Planning**: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/POC.md](docs/POC.md), [docs/PLAN.md](docs/PLAN.md), [UpwardScoreboard-Bugs.md](UpwardScoreboard-Bugs.md)

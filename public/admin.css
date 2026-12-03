@@ -2,7 +2,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; background: #0f1320; color: #e8eaf2; font: 15px/1.45 "DejaVu Sans", "Liberation Sans", Arial, sans-serif; }
 a { color: #7cc4ff; }
-.wrap { max-width: 1100px; margin: 0 auto; padding: 16px; }
+.wrap { max-width: 1220px; margin: 0 auto; padding: 16px; }
 .narrow { max-width: 360px; margin-top: 15vh; display: flex; flex-direction: column; gap: 12px; }
 h1 { font-size: 22px; margin: 0 0 8px; } h2 { font-size: 18px; margin: 24px 0 10px; } h3 { margin: 0 0 6px; font-size: 16px; }
 .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid #262d45; padding-bottom: 10px; }
@@ -26,7 +26,8 @@ button.sm { padding: 6px 10px; font-size: 13px; }
 .tbl th, .tbl td { text-align: left; padding: 8px; border-bottom: 1px solid #222840; vertical-align: middle; }
 .tbl th { color: #8890aa; font-weight: 600; font-size: 13px; }
 .tbl tr.live { background: #13301f; }
-.right { text-align: right; white-space: nowrap; }
+.right { text-align: right; white-space: normal; }
+.right button { margin: 2px 0 2px 4px; }
 .swatch { display: inline-block; width: 22px; height: 22px; border-radius: 50%; border: 4px solid; vertical-align: middle; }
 img.mini { width: 30px; height: 30px; object-fit: contain; border-radius: 50%; background: #fff; }
 .tag { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: #262d45; text-transform: uppercase; letter-spacing: .5px; }
@@ -34,7 +35,6 @@ img.mini { width: 30px; height: 30px; object-fit: contain; border-radius: 50%; b
 .muted { color: #8890aa; } .bad, .err { color: #ff6b6b; }
 .msg { min-height: 1.4em; margin: 8px 0; } .msg.ok { color: #5be37d; } .msg.bad { color: #ff6b6b; }
 code { background: #222840; padding: 1px 5px; border-radius: 4px; }
-@media (max-width: 700px) { .tbl th:nth-child(1), .tbl td:nth-child(1) { display: none; } }
 /* Contrast warning under the team color pickers (filled by contrast.js). */
 .contrast-warn { background: #3a3010; color: #ffe08a; border: 1px solid #6b5a1f; border-radius: 10px; padding: 10px 12px; font-size: 14px; display: flex; flex-direction: column; gap: 6px; }
 .contrast-warn .cw-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -42,9 +42,9 @@ code { background: #222840; padding: 1px 5px; border-radius: 4px; }
 .contrast-warn .cw-chip.cw-tv { background: #1b2340; }
 .contrast-warn code { background: #171c2e; color: #fff; }
 .contrast-warn button.sm { background: #ffe08a; color: #111; font-weight: 700; }
-/* Admin status message (#msg, role=alert) incl. import created/updated/skipped results. */
+/* Admin status message (#msg, role=alert) incl. import created/updated/skipped results: sticky so visible while scrolled. */
 .msg:empty, .msg.ok:empty, .msg.bad:empty { display: none; }   /* .ok/.bad set display:flex; an empty message never shows a bar */
-.msg.ok, .msg.bad { display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; border-radius: 10px; font-weight: 600; overflow-wrap: anywhere; }
+.msg.ok, .msg.bad { position: sticky; top: 8px; z-index: 40; display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; border-radius: 10px; font-weight: 600; overflow-wrap: anywhere; box-shadow: 0 10px 28px rgba(0,0,0,.5); }
 .msg.ok { background: #13301f; color: #a6f4bb; border: 1px solid #2c6b3c; }
 .msg.bad { background: #3a1518; color: #ffc4c4; border: 1px solid #7a2c33; border-left-width: 5px; }
 .msg.ok::before { content: "✓"; font-weight: 900; } .msg.bad::before { content: "⚠"; font-weight: 900; }
@@ -218,36 +218,75 @@ tr.has-warning > td { background: rgba(245,166,35,.06); } /* SAGE: warning amber
   [data-live="offline"] #today tr[data-status="active"] { box-shadow: inset 5px 0 0 #6b7080; border-style: dashed; }
 }
 
-/* SAGE: stopgap reschedule dialog + "moved" tag; Sage to restyle. */
-dialog.resched, #history-dlg { max-width: 34rem; border-radius: .6rem; border: 1px solid #ccc; }
-dialog.resched label { display: block; margin: .5rem 0; }
-#resched-preview .errors { color: #a40000; } #resched-preview .ok { color: #1d6b2a; }
-.moved-tag { background: #fff3c4; color: #5a3b00; }
+/* Dark-theme reschedule & history dialogs */
+dialog.resched, #history-dlg { width: min(520px, calc(100vw - 24px)); border-radius: 14px; border: 2px solid #3a4262; background: #171c2e; color: #e8eaf2; padding: 20px; box-shadow: 0 24px 60px rgba(0,0,0,.65); }
+dialog.resched::backdrop, #history-dlg::backdrop { background: rgba(5, 7, 15, .75); }
+dialog.resched h3, #history-dlg h3 { margin: 0 0 10px; font-size: 18px; color: #fff; }
+dialog.resched .hint { color: #aab0c6; font-size: 13px; margin: 6px 0 10px; }
+dialog.resched label { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; font-size: 13px; color: #c9cee0; }
+dialog.resched .row { display: flex; gap: 10px; margin-top: 14px; }
+#resched-preview { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: #0f1320; border: 1px solid #2a3150; font-size: 14px; }
+#resched-preview .errors { color: #ff9a9a; padding-left: 18px; margin: 6px 0 0; }
+#resched-preview .ok { color: #5be37d; font-weight: 700; margin: 6px 0 0; }
+#history-list { padding-left: 18px; margin: 10px 0 16px; display: flex; flex-direction: column; gap: 6px; max-height: 55vh; overflow: auto; }
+.moved-tag { background: #3a3010; color: #ffe08a; border: 1px solid #8a6d1f; }
 /* SAGE: stopgap (QA r17): at phone width the Reschedule…/History links made the Today card 460px wide. The action
-   buttons get their own full-width row and wrap. Sage to restyle (maybe a small "⋯" menu). */
+   buttons get their own full-width row and wrap. */
 @media (max-width: 600px) {
   #today .tbl tr.today-row { grid-template-areas: "when court" "match match" "score score" "status status" "actions actions"; }
   #today .tbl tr.today-row td.right { flex-wrap: wrap; justify-content: flex-start; min-width: 0; }
 }
 
-/* SAGE: hex color text box + native swatch (Aaron: the picker showed RGB; hex is what's saved). Stopgap until Sage restyles. */
+/* Hex color text box + native swatch */
 .hex-pick { display: flex; gap: 8px; align-items: center; }
 .hex-pick input[type=color] { width: 52px; flex: 0 0 52px; }
 input.hex { font-family: ui-monospace, Menlo, Consolas, monospace; text-transform: uppercase; letter-spacing: .5px; }
 input.hex.bad { border-color: #e5484d; outline: 2px solid rgba(229,72,77,.4); }
 .season-swatch input.hex { margin-top: 8px; }
-/* SAGE: team-list color swatch + hex (stopgap) */
 .team-color { white-space: nowrap; } .team-color .hex-val { font-size: 12px; opacity: .85; }
 
-/* SAGE: Release 1 stopgap — Admin's manual buzzer (court card, full court games only). Restyle freely. */
-.card .buzzer-row { margin: .4rem 0; }
+/* Admin manual buzzer & test buzzer buttons */
+.card .buzzer-row { margin: .4rem 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 button.buzzer { background: #6b3a00; color: #fff; border: 2px solid #ffb347; font-weight: 700; }
+button.test-buzzer { background: #262d45; color: #ffe08a; border: 1px solid #8a6d1f; font-weight: 700; }
 
-/* Release 2: Practice clocks card at top of Today tab (shown only while a basketball practice slot is active). */
+/* Cancelled status & day actions */
+.status-badge[data-status="cancelled"] { background: #3a1518; color: #ffb3b3; border: 2px solid #9e2a2b; }
+.status-badge[data-status="cancelled"]::before { content: "✕"; }
+tr.cancelled td.matchup { color: #9aa1b8; text-decoration: line-through; }
+.cancel-reason { display: inline-block; margin-left: 6px; font-size: 12px; color: #ffb3b3; text-decoration: none; font-weight: 600; }
+button[data-cancel-game], button[data-cancel-day] { background: transparent; color: #ffb3b3; border: 1px solid #9e2a2b; font-weight: 700; }
+button[data-restore-game], button[data-restore-day] { background: transparent; color: #a6f4bb; border: 1px solid #2c6b3c; font-weight: 700; }
+
+/* Section headers, filter bars, collapsible schedule form */
+.section-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 22px 0 8px; }
+.section-bar h2 { margin: 0; }
+.day-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.filter-bar { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin: 8px 0 12px; }
+.filter-bar .grade-filter { margin: 0; }
+.filter-bar .search-filter input { width: 190px; border-radius: 22px; padding: 8px 14px; background: #262d45; border: 2px solid #4a5272; }
+.schedule-form-wrap { margin-top: 14px; }
+.schedule-form-wrap > summary { cursor: pointer; font-size: 16px; padding: 4px 0; list-style-position: inside; color: #e8eaf2; }
+.schedule-form-wrap[open] > summary { margin-bottom: 12px; border-bottom: 1px solid #262d45; padding-bottom: 8px; }
+.tab-sub { padding: 8px 10px; color: #8890aa; text-decoration: none; font-size: 13px; }
+.tab-sub:hover { color: #fff; }
+
+/* Today court cards: live clock, period, presence badges */
+.court-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.court-head h3 { margin: 0; }
+.presence-chips { display: flex; gap: 6px; flex-wrap: wrap; font-size: 12px; }
+.pchip { padding: 2px 8px; border-radius: 12px; background: #222840; color: #aab0c6; border: 1px solid #333a55; font-weight: 700; }
+.pchip.on { background: #13301f; color: #5be37d; border-color: #2c6b3c; }
+.court-clock-live { display: inline-flex; align-items: center; gap: 8px; margin-top: 4px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 15px; font-weight: 800; color: #ffe08a; }
+.court-card-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
+
+/* Release 2 + v1.1.1: Practice clocks card at top of Today tab */
 .practice-clock-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 20px; border: 2px solid var(--season-light, #ffc72c); }
+.practice-clock-card.blackout { border-color: #9e2a2b; background: #26141a; }
 .practice-clock-head { display: flex; flex-direction: column; gap: 4px; }
 .practice-clock-teams { font-size: 13px; }
 .practice-paused-tag { background: #ffe08a; color: #111; font-weight: 800; }
+.practice-devo-now { background: #167a3a; color: #fff; font-weight: 800; }
 .practice-clock-times { display: flex; gap: 14px; align-items: center; }
 .practice-clock-box { display: flex; flex-direction: column; align-items: center; background: #0f1320; border: 1px solid #333a55; border-radius: 10px; padding: 8px 14px; min-width: 112px; }
 .practice-clock-lbl { font-size: 11px; font-weight: 800; letter-spacing: .6px; color: #aab0c6; }
@@ -255,3 +294,4 @@ button.buzzer { background: #6b3a00; color: #fff; border: 2px solid #ffb347; fon
 .practice-clock-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 button.practice-toggle { background: #6b3a00; color: #fff; border: 2px solid #ffb347; font-weight: 700; }
 button.practice-restart { background: transparent; color: #dcecff; border: 2px solid #4a6fa5; font-weight: 700; }
+

@@ -41,7 +41,7 @@ test('plan: window 60 min before .. 15 after; current from 30 min early (Release
   const { planPractice, rotation, nextPracticeText, parsePracticeDemo } = await view();
   const t = (name: string) => ({ name, coach: 'Sam', logo: null });
   const data = { days: [{ day: 1, start: '17:00', end: '19:00' }, { day: 3, start: '16:30', end: '18:30' }],
-    basketball: [{ day: 1, start: '17:00', court: 'west1', team: t('A') }, { day: 1, start: '18:00', court: 'east2', team: t('B') }, { day: 3, start: '16:30', court: 'west1', team: t('C') }],
+    basketball: [{ day: 1, start: '17:00', court: 'west1', team: t('A') }, { day: 1, start: '18:00', court: 'east2', team: t('B') }, { day: 3, start: '16:30', court: 'west1', team: t('C') }, { day: 3, start: '17:30', court: 'east1', team: t('D') }],
     cheer: [{ day: 1, room: 'Room 20', slotId: 1, squad: t('Q') }] };
   assert.equal(planPractice(data, 'basketball', 1, '15:59').mode, 'idle');
   const pre = planPractice(data, 'basketball', 1, '16:00');

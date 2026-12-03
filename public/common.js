@@ -51,7 +51,8 @@ export function connect({ court, role, onState, onStatus, onMessage, query = '' 
     };
     sock.onmessage = (ev) => {
       lastMsgAt = Date.now();
-      const m = JSON.parse(ev.data);
+      let m;
+      try { m = JSON.parse(ev.data); } catch { return; }
       if (m.type === 'pong') {
         const rtt = Date.now() - m.t;
         if (rtt <= bestRtt) { bestRtt = rtt; offset = m.serverNow + rtt / 2 - Date.now(); }
@@ -72,8 +73,18 @@ export function connect({ court, role, onState, onStatus, onMessage, query = '' 
   window.addEventListener('offline', goOffline);
   window.addEventListener('online', () => { backoff = 500; open(); });
   open();
-  // Coming back from sleep / tab hidden: force a fresh snapshot.
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'resync' })); });
+  // Coming back from sleep / tab hidden: reset watchdog grace window and resync, or reconnect immediately if dropped.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || closedByUs) return;
+    if (ws && ws.readyState === 1) {
+      lastMsgAt = Date.now();
+      ping();
+      ws.send(JSON.stringify({ type: 'resync' }));
+    } else if (navigator.onLine) {
+      backoff = 500;
+      open();
+    }
+  });
   return {
     send: (obj) => { if (!ws || ws.readyState !== 1 || state !== 'online') return false; ws.send(JSON.stringify(obj)); return true; },
     serverNow: () => Date.now() + offset,

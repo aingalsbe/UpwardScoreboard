@@ -1,16 +1,37 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Admin · Practice schedule · Upward Basketball and Cheer</title><link rel="stylesheet" href="/admin.css"><link rel="stylesheet" href="/practice-admin.css"><script src="/season.js"></script></head>
 <body class="practice-admin">
-<header class="pa-head"><h1>Practice schedule (Mon–Thu, every week)</h1><a href="/admin">← Admin</a></header>
-<p class="hint">Basketball: 1-hour slots in each night's hours; a team keeps one court all season. Cheer: each squad has its room all evening (no times) and keeps it all season. A night is all practice or all games.</p>
+<header class="pa-head">
+  <div>
+    <h1>Practice schedule (Mon–Thu, every week)</h1>
+    <p class="hint">Basketball: 1-hour slots in each night's hours; a team keeps one court all season. Cheer: default evening time plus optional per-squad exception times (e.g. Spirit Squad 6:30–7:30 PM).</p>
+  </div>
+  <a class="button sm" href="/admin">← Admin</a>
+</header>
+
+<section class="card pa-blackouts" aria-labelledby="blackouts-heading">
+  <div class="pa-sec-head">
+    <h2 id="blackouts-heading">Cancel a practice night (weather / holiday)</h2>
+    <span class="muted">Silences court TV practice clocks &amp; buzzers and shows a cancellation notice on the Practice TVs.</span>
+  </div>
+  <div id="blackout-quick" class="pa-quick"></div>
+  <form id="blackout-form" class="pa-blackout-form">
+    <label>Date <input type="date" id="blackout-date" required></label>
+    <label>Reason (optional) <input type="text" id="blackout-reason" maxlength="120" placeholder="e.g. Weather / Holiday"></label>
+    <button type="submit" class="btn-cancel-night">Cancel practice night</button>
+  </form>
+  <ul id="blackout-list" class="pa-blackout-list"></ul>
+</section>
+
+<div id="coverage" class="pa-coverage"></div>
 <nav class="tabs" role="tablist"></nav>
-<section id="day"></section>
+<section id="day" class="card"></section>
 <div class="pa-actions">
   <label>Copy this night to:</label><span id="copyTo"></span><button id="copy" type="button">Copy (overwrites)</button>
   <button id="save" type="button" class="primary">Save week</button>
 </div>
-<div id="msg" class="msg" role="status"></div>
+<div id="msg" class="msg" role="status" aria-live="polite"></div>
 <ul id="errors" class="errors"></ul>
-<p class="hint">TVs: <a href="/upwardbasketballscores/practice/basketball">/upwardbasketballscores/practice/basketball</a> ·
-<a href="/upwardbasketballscores/practice/cheer">/upwardbasketballscores/practice/cheer</a> (demo: add <code>?day=mon&amp;at=17:10</code>)</p>
+<p class="hint">Practice TVs: <a href="/practice/basketball" target="_blank" rel="noopener">/practice/basketball ↗</a> ·
+<a href="/practice/cheer" target="_blank" rel="noopener">/practice/cheer ↗</a></p>
 <script type="module" src="/practice-admin.js"></script></body></html>

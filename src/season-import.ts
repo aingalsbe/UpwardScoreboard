@@ -146,7 +146,7 @@ export interface SeasonPlan {
   fridayLate: number;
   cheerSquads: SeasonCheerSquad[];
   cheerSlots: SeasonCheerSlot[];
-  practiceDays: { day: number; start: string; end: string }[];
+  practiceDays: { day: number; start: string; end: string; cheerStart?: string | null; cheerEnd?: string | null }[];
   basketballSlots: WeeklyBasketballSlot[];
   basketballByDay: Record<number, number>;
   basketballDatedRows: number;
@@ -390,7 +390,7 @@ export function buildSeasonPlan(csvs: SeasonCsvs): SeasonPlan {
     if (fromGames && fromGames !== division) throw new SeasonImportError(`${squad} practice division ${division} does not match cheer games (${fromGames})`);
     if (!fromGames) squadDiv.set(squad, division);
     if (start !== '18:00' || end !== '19:00') {
-      warnings.push(`${squad} practices ${shortClock(start)}–${shortClock(end)} on ${DAY[Number(day)]} (${room}). Cheer practice slots have no start time, and practice_days has one range per day (Monday 18:00–19:00 is the hour everyone else uses, inside the stored 17:00–21:00 day). The ${shortClock(start).replace(' PM', '').replace(' AM', '')} start is not stored.`);
+      warnings.push(`${squad} practices ${shortClock(start)}–${shortClock(end)} on ${DAY[Number(day)]} (${room}), stored as an exception time (standard cheer is 6:00–7:00 PM).`);
     }
     cheerPracticeSlots.push({ day: Number(day), room, squad, division, start, end });
   }

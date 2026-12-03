@@ -10,6 +10,7 @@ import { migrate, pool } from './db.js';
 import { loadSeasonLogos, formatReport } from './logo-files.js';
 import { savePractice, validatePractice } from './practice.js';
 import { seasonConfig } from './season-config.js';
+import { LEAGUE_TZ } from './schedule.js';
 import {
   ExistingGameRef, SeasonImportError, SeasonPlan, buildSeasonPlan, defaultSeasonFiles, formatSeasonReport,
   gameNaturalKey, readSeasonCsvs, replacementDecision, teamKey, type SeasonFiles,
@@ -45,15 +46,15 @@ type Q = pg.PoolClient;
 
 async function loadExisting(q: Q): Promise<ExistingGameRef[]> {
   const { rows } = await q.query(`SELECT COALESCE(c.slug, '') AS court,
-      to_char(g.scheduled_at AT TIME ZONE 'America/Chicago', 'YYYY-MM-DD') AS date,
-      to_char(g.scheduled_at AT TIME ZONE 'America/Chicago', 'HH24:MI') AS time,
+      to_char(g.scheduled_at AT TIME ZONE $1, 'YYYY-MM-DD') AS date,
+      to_char(g.scheduled_at AT TIME ZONE $1, 'HH24:MI') AS time,
       h.name AS home, a.name AS away
     FROM games g
     JOIN teams h ON h.id = g.home_team_id
     JOIN teams a ON a.id = g.away_team_id
     LEFT JOIN courts c ON c.id = g.court_id
     WHERE g.scheduled_at IS NOT NULL
-    ORDER BY 2, 3, 1`);
+    ORDER BY 2, 3, 1`, [LEAGUE_TZ]);
   return rows;
 }
 
@@ -72,6 +73,8 @@ async function clearSeason(q: Q): Promise<void> {
   await q.query('DELETE FROM cheer_slots');
   await q.query('DELETE FROM practice_slots');
   await q.query('DELETE FROM practice_days');
+  await q.query('DELETE FROM practice_blackouts');
+  await q.query(`DELETE FROM settings WHERE key IN ('practice_clock', 'season_logos_loaded')`);
   await q.query('DELETE FROM games');
   await q.query('DELETE FROM teams');
   await q.query('DELETE FROM cheer_squads');
@@ -99,8 +102,8 @@ async function applyPlan(q: Q, plan: SeasonPlan): Promise<void> {
     if (!court) throw new SeasonImportError(`court "${g.court}" is not in the database`);
     await q.query(
       `INSERT INTO games(court_id, home_team_id, away_team_id, scheduled_at, division, duration_min, rules)
-       VALUES ($1, $2, $3, ($4 || ' ' || $5)::timestamp AT TIME ZONE 'America/Chicago', $6, $7, $8::jsonb)`,
-      [court, home, away, g.date, g.time, g.division, seasonConfig.GAME_MINUTES, rules],
+       VALUES ($1, $2, $3, ($4 || ' ' || $5)::timestamp AT TIME ZONE $9, $6, $7, $8::jsonb)`,
+      [court, home, away, g.date, g.time, g.division, seasonConfig.GAME_MINUTES, rules, LEAGUE_TZ],
     );
   }
   const squadIds = new Map<string, number>();
@@ -118,10 +121,13 @@ async function applyPlan(q: Q, plan: SeasonPlan): Promise<void> {
     if (!teamId) throw new SeasonImportError(`practice slot for ${s.team} has no team row`);
     return { day: s.day, start: s.start, court: s.court, teamId };
   });
+  const dayDef = (d: number) => plan.practiceDays.find((x) => x.day === d);
   const cheer = plan.cheerPracticeSlots.map((s) => {
     const squadId = squadIds.get(s.squad);
     if (!squadId) throw new SeasonImportError(`cheer practice for ${s.squad} has no squad row`);
-    return { day: s.day, room: s.room, squadId };
+    const dd = dayDef(s.day);
+    const isException = !dd?.cheerStart || !dd?.cheerEnd || s.start !== dd.cheerStart || s.end !== dd.cheerEnd;
+    return { day: s.day, room: s.room, squadId, ...(isException ? { start: s.start, end: s.end } : {}) };
   });
   const checked = validatePractice({ days: plan.practiceDays, basketball, cheer });
   if (checked.errors.length) throw new SeasonImportError(checked.errors.join('; '));
@@ -152,20 +158,20 @@ async function assertCounts(q: Q, plan: SeasonPlan): Promise<void> {
 /** Normalized rows (no ids, no timestamps) so two imports can be compared. */
 export async function seasonSnapshot(q: { query: Q['query'] }) {
   const teams = (await q.query(`SELECT name, grade, gender, coach, grade_order, logo_url FROM teams ORDER BY grade_order, gender NULLS FIRST, lower(name), name`)).rows;
-  const games = (await q.query(`SELECT to_char(g.scheduled_at AT TIME ZONE 'America/Chicago', 'YYYY-MM-DD') AS date,
-      to_char(g.scheduled_at AT TIME ZONE 'America/Chicago', 'HH24:MI') AS time,
+  const games = (await q.query(`SELECT to_char(g.scheduled_at AT TIME ZONE $1, 'YYYY-MM-DD') AS date,
+      to_char(g.scheduled_at AT TIME ZONE $1, 'HH24:MI') AS time,
       c.slug AS court, h.name AS home, a.name AS away, g.division, g.duration_min,
       (g.rules->>'periods')::int AS periods, (g.rules->>'periodLengthMs')::int AS period_length_ms
     FROM games g
     JOIN courts c ON c.id = g.court_id
     JOIN teams h ON h.id = g.home_team_id
     JOIN teams a ON a.id = g.away_team_id
-    ORDER BY 1, 2, 3, 4, 5`)).rows;
+    ORDER BY 1, 2, 3, 4, 5`, [LEAGUE_TZ])).rows;
   const squads = (await q.query(`SELECT name, coach, logo_url FROM cheer_squads ORDER BY lower(name)`)).rows;
   const slots = (await q.query(`SELECT to_char(s.date, 'YYYY-MM-DD') AS date, to_char(s.slot_start, 'HH24:MI') AS start, q.name AS squad
     FROM cheer_slots s JOIN cheer_squads q ON q.id = s.squad_id ORDER BY 1, 2, 3`)).rows;
-  const days = (await q.query(`SELECT day_of_week AS day, to_char(start_time,'HH24:MI') AS start, to_char(end_time,'HH24:MI') AS "end" FROM practice_days ORDER BY 1`)).rows;
-  const practice = (await q.query(`SELECT p.kind, p.day_of_week AS day, to_char(p.start_time,'HH24:MI') AS start, p.court, p.room, t.name AS team, q.name AS squad
+  const days = (await q.query(`SELECT day_of_week AS day, to_char(start_time,'HH24:MI') AS start, to_char(end_time,'HH24:MI') AS "end", to_char(cheer_start,'HH24:MI') AS "cheerStart", to_char(cheer_end,'HH24:MI') AS "cheerEnd" FROM practice_days ORDER BY 1`)).rows;
+  const practice = (await q.query(`SELECT p.kind, p.day_of_week AS day, to_char(p.start_time,'HH24:MI') AS start, to_char(p.end_time,'HH24:MI') AS "end", p.court, p.room, t.name AS team, q.name AS squad
     FROM practice_slots p
     LEFT JOIN teams t ON t.id = p.team_id
     LEFT JOIN cheer_squads q ON q.id = p.squad_id
@@ -181,7 +187,8 @@ export async function seedSeason(opts: SeedSeasonOptions = {}): Promise<SeedSeas
     await client.query('BEGIN');
     const existing = await loadExisting(client);
     const decision = replacementDecision(existing, plan.games);
-    if (opts.ifNeeded && decision.kind === 'season' && existing.length === plan.games.length) {
+    const marker = (await client.query(`SELECT value FROM settings WHERE key = 'season_data'`)).rows[0]?.value;
+    if (opts.ifNeeded && (marker === '2027' || (decision.kind === 'season' && existing.length === plan.games.length))) {
       await client.query('ROLLBACK');
       return { report: `${formatSeasonReport(plan)}\nSKIPPED: 2027 season already loaded. Nothing changed.`, committed: false, skipped: true, plan };
     }
@@ -220,8 +227,11 @@ export async function seedSeason(opts: SeedSeasonOptions = {}): Promise<SeedSeas
   } finally {
     client.release();
   }
-  // Real 2027 logos (manifest-2027.json, LBC mascots) fill the teams; demo mascot art is never used; squads stay blank.
+  // Real 2027 logos (manifest-2027.json, LBC mascots) fill all 52 teams and 10 cheer squads; demo art is never used.
   const logos = await loadSeasonLogos(pool);
+  if (logos && (logos.teams.matched + logos.squads.matched) > 0) {
+    await pool.query(`INSERT INTO settings(key, value) VALUES ('season_logos_loaded', '1') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);
+  }
   return { report: `${formatSeasonReport(plan)}\nIMPORTED (${logos ? formatReport(logos).split('\n').slice(1).join('; ') : 'logos left blank'})`, committed: true, skipped: false, plan };
 }
 

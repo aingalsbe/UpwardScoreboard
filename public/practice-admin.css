@@ -1,18 +1,61 @@
-/* SAGE: stopgap — practice schedule editor (functional only; restyle freely). */
-.practice-admin { max-width: 1100px; margin: 0 auto; padding: 16px; font-family: system-ui, sans-serif; }
-.pa-head { display: flex; justify-content: space-between; align-items: baseline; }
-.tabs { display: flex; gap: 6px; margin: 12px 0; }
-.tabs button[aria-selected="true"] { background: var(--season-dark); color: var(--season-dark-fg); } /* SAGE: was #800000 / #fff */
-.pa-grid { border-collapse: collapse; width: 100%; } .pa-grid th, .pa-grid td { border: 1px solid #ccc; padding: 4px; }
+/* Practice schedule & blackout editor (dark theme, high contrast). */
+.practice-admin { max-width: 1120px; margin: 0 auto; padding: 16px; }
+.pa-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+.pa-head h1 { margin: 0 0 4px; }
+.hint { color: #aab0c6; font-size: 14px; margin: 4px 0 10px; }
+.tabs { display: flex; gap: 8px; margin: 14px 0 10px; flex-wrap: wrap; }
+.tabs button { background: #1c2238; color: #d5d9e6; border: 1px solid #333a55; font-weight: 700; }
+.tabs button[aria-selected="true"] { background: var(--season-dark, #800000); color: var(--season-dark-fg, #fff); border-color: var(--season-light, #ffc72c); }
+.pa-hours { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin: 10px 0 14px; padding: 10px 12px; border-radius: 10px; background: #111626; border: 1px solid #2a3150; }
+.pa-hours label { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: #d5d9e6; }
+.pa-hours input[type="time"] { width: auto; min-height: 38px; padding: 6px 8px; }
+.pa-grid { border-collapse: collapse; width: 100%; margin: 8px 0 16px; }
+.pa-grid th, .pa-grid td { border: 1px solid #2d3554; padding: 6px; }
+.pa-grid th { background: #111626; color: #c9cee0; font-size: 13px; text-align: left; }
 .pa-grid select, .pa-cheer input, .pa-cheer select { width: 100%; }
-.pa-grid td.bad, .pa-cheer .bad { outline: 3px solid #c0392b; }
-.pa-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
-.errors { color: #b00020; } .msg.ok { color: #1b5e20; } .msg.bad { color: #b00020; }
+.pa-grid td.bad, .pa-cheer .bad { outline: 3px solid #e5484d; background: rgba(229, 72, 77, .12); }
+.pa-cheer { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.pa-cheer-row { display: grid; grid-template-columns: minmax(150px, 1.2fr) minmax(170px, 1.5fr) 125px 125px auto; gap: 8px; align-items: center; padding: 6px; border-radius: 8px; background: #111626; border: 1px solid #262d45; }
+.pa-cheer-hdr { display: grid; grid-template-columns: minmax(150px, 1.2fr) minmax(170px, 1.5fr) 125px 125px 86px; gap: 8px; font-size: 12px; font-weight: 700; color: #8890aa; padding: 0 6px; }
+.pa-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 14px 0; }
+.pa-actions label { display: inline-flex; align-items: center; gap: 5px; }
+.pa-dirty { background: #9c6b14 !important; color: #fff !important; }
 
-@media (max-width: 640px) {
+/* Dark-theme high-contrast messages & errors */
+.errors { list-style: disc; padding-left: 22px; margin: 8px 0; color: #ffb3b3; }
+.errors:empty { display: none; }
+.errors li { margin: 4px 0; }
+.practice-admin .msg.ok { background: #13301f; color: #a6f4bb; border: 1px solid #2c6b3c; }
+.practice-admin .msg.bad { background: #3a1518; color: #ffc4c4; border: 1px solid #7a2c33; border-left-width: 5px; }
+
+/* Roster coverage pill */
+.pa-coverage { margin: 12px 0; font-size: 14px; color: #c9cee0; }
+.pa-coverage .cov-ok { color: #5be37d; font-weight: 700; }
+.pa-coverage .cov-warn { color: #ffe08a; font-weight: 700; }
+.pa-coverage details { display: inline-block; margin-left: 8px; }
+.pa-coverage summary { cursor: pointer; color: #7cc4ff; }
+
+/* Blackout (cancelled practice night) manager */
+.pa-blackouts { margin: 12px 0 16px; border: 1px solid #3a4262; }
+.pa-sec-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 14px; margin-bottom: 10px; }
+.pa-sec-head h2 { margin: 0; font-size: 16px; }
+.pa-quick { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.pa-quick button { font-size: 13px; padding: 6px 12px; min-height: 36px; background: #222840; border: 1px solid #4a5272; }
+.pa-quick button.is-out { background: #3a1518; border-color: #9e2a2b; color: #ffb3b3; }
+.pa-blackout-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 10px; }
+.pa-blackout-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #aab0c6; }
+.pa-blackout-form input[type="date"] { width: 170px; }
+.pa-blackout-form input[type="text"] { width: 240px; }
+.btn-cancel-night { background: #8f1d21; color: #fff; font-weight: 700; }
+.pa-blackout-list { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.pa-blackout-list li { display: inline-flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 10px; background: #3a1518; border: 1px solid #9e2a2b; color: #ffd9d6; font-size: 14px; }
+.pa-blackout-list li button { min-height: 30px; padding: 4px 10px; font-size: 12px; background: #13301f; border: 1px solid #2c6b3c; color: #a6f4bb; }
+
+@media (max-width: 720px) {
   .practice-admin { max-width: 100%; overflow-x: hidden; padding: 10px; box-sizing: border-box; }
-  .pa-head { flex-direction: column; gap: 4px; }
-  .tabs { flex-wrap: wrap; }
+  .pa-head { flex-direction: column; gap: 6px; }
   .pa-grid { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-  .pa-grid select { min-width: 120px; }
+  .pa-grid select { min-width: 125px; }
+  .pa-cheer-hdr { display: none; }
+  .pa-cheer-row { grid-template-columns: 1fr 1fr; }
 }

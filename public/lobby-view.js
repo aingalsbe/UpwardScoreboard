@@ -78,11 +78,28 @@ export function planLobby(games, cheerSlots = []) {
   // Split on top: the floor is split, so its next split game(s) come first. Full on top or nothing: the soonest.
   let next = nextBand(now?.layout === 'split');
 
-  const times = (band) => (band ? Object.values(band.courts).filter(Boolean).map((g) => g.time).filter(Boolean).sort() : []);
+  // If one court of a split band is empty at that band's time slot because its game was cancelled, show the cancelled game card there.
+  const fillCancelled = (band) => {
+    if (!band || band.layout !== 'split') return band;
+    const t0 = Object.values(band.courts).filter(Boolean).map((g) => g.time).filter(Boolean).sort()[0];
+    if (!t0) return band;
+    const courts = { ...band.courts };
+    for (const c of SPLIT) {
+      if (!courts[c]) {
+        const canc = games.find((g) => g.court === c && g.status === 'cancelled' && g.time === t0);
+        if (canc) courts[c] = canc;
+      }
+    }
+    return { ...band, courts };
+  };
+  now = fillCancelled(now);
+  next = fillCancelled(next);
+
+  const times = (band) => (band ? Object.values(band.courts).filter((g) => g && g.status !== 'cancelled').map((g) => g.time).filter(Boolean).sort() : []);
   // QA L(b): with one court promoted (top mixes a live 11:00 and a Tip-off 12:00), Up Next is ONE time slot: the soonest
   // remaining start; a court with nothing at that time shows "No game right now". The top cheer row follows the
   // earliest game on top (the slot still being played), Up Next's cheer row follows Up Next's time.
-  const promoted = !!now && Object.values(now.courts).some((g) => g && g.status !== 'active');
+  const promoted = !!now && Object.values(now.courts).some((g) => g && g.status !== 'active' && g.status !== 'cancelled');
   const mixedTop = promoted && Object.values(now.courts).some((g) => g && g.status === 'active');
   if (mixedTop && next) {
     const t0 = times(next)[0];
@@ -101,7 +118,9 @@ export function planLobby(games, cheerSlots = []) {
   const remaining = Object.fromEntries(['full', ...SPLIT].map((c) => [c, games.some((g) => g.court === c && (g.status === 'active' || g.status === 'scheduled'))]));
   // mixed day: the next band's layout differs from the live band's, so its courts have no tabs and need a text label
   const mixed = !!(now && next && now.layout !== next.layout);
-  return { now, next, header: nowTime || nextTime, nextTime, cheer: { now: cheerNow, next: cheerNext }, empty: !now && !next, remaining, mixed };
+  const allCancelled = games.length > 0 && games.every((g) => g.status === 'cancelled');
+  const cancelReason = allCancelled ? (games.find((g) => g.cancelReason)?.cancelReason || null) : null;
+  return { now, next, header: nowTime || nextTime, nextTime, cheer: { now: cheerNow, next: cheerNext }, empty: !now && !next, allCancelled, cancelReason, remaining, mixed };
 }
 
 /** Court label text for next games on mixed days (a real element, not CSS attr()). */
@@ -109,7 +128,11 @@ export const COURT_LABEL = { west: 'WEST COURT', east: 'EAST COURT', full: 'FULL
 /** Text for an empty court: a later game exists -> "No game right now"; nothing left on that court today -> "No more games on this court". */
 export const emptyNote = (plan, court) => (plan.remaining?.[court] ? 'No game right now' : 'No more games on this court');
 /** Idle heading. A future shown day is a preview: never "No more games today" / "No games today". */
-export function idleTitle(hadGames, shownDate, realToday) {
+export function idleTitle(hadGames, shownDate, realToday, allCancelled = false) {
+  if (allCancelled) {
+    if (realToday && shownDate !== realToday) return `Games cancelled · ${headerText(shownDate, '', realToday)}`;
+    return 'Games cancelled today';
+  }
   if (realToday && shownDate > realToday) return hadGames ? 'No more games' : 'No games scheduled';
   return hadGames ? 'No more games today' : 'No games today';
 }

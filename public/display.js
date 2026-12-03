@@ -8,8 +8,9 @@ const court = courtFromPath();
 const role = document.body.dataset.role || 'tv';
 const root = document.documentElement;
 let snap = null;
+const mutePractice = new URLSearchParams(location.search).get('mutePracticeBuzz') === '1';
 // Release 1: court TVs (role tv, incl. each half of the split TV) play the buzzer; never the overlay or lobby.
-const buzzer = role === 'tv' ? createBuzzer({ gate: document.getElementById('sound-gate') }) : null;
+const buzzer = role === 'tv' ? createBuzzer({ gate: document.getElementById('sound-gate'), mutePractice }) : null;
 
 // Broken logo (404 etc.) -> the initial, never an empty circle (logo-badge.js).
 function logo(el, team) { fillTeamLogo(el, team.logo, team.short || team.name); }
@@ -64,8 +65,10 @@ function render() {
   root.classList.toggle('no-game', !g && !isPractice);
   root.classList.toggle('no-score', !!g?.hideScore); // 2nd Grade and below: clock + period only (see tv.css / overlay.css)
   root.classList.toggle('full-court', !!g?.fullCourt); // Release 1: timeouts show on full court games only (no fouls anywhere)
+  // Avoid "Full Court Court" if a court name already ends in "Court"
+  const courtLabel = snap.court?.name ? (/\bcourt$/i.test(snap.court.name) ? snap.court.name : `${snap.court.name} Court`) : '';
   const view = {
-    league: snap.league, court: snap.court?.name,
+    league: snap.league, court: courtLabel,
     'church-name': snap.church?.name || '', cheer: ch?.name || '',
     gameInfo: g ? [snap.court?.name, g.label || g.grade || g.division, `${g.home.name} vs ${g.away.name}`].filter(Boolean).join(' · ')
       : isPractice ? `BASKETBALL PRACTICE · ${p.label}` : 'Waiting for the next game',
@@ -95,9 +98,8 @@ function render() {
     });
     root.style.setProperty('--home-color', g.home.color); root.style.setProperty('--home-accent', g.home.accent);
     root.style.setProperty('--away-color', g.away.color); root.style.setProperty('--away-accent', g.away.accent);
-    root.classList.toggle('home-bonus', g.home.bonus); root.classList.toggle('away-bonus', g.away.bonus);
     root.classList.toggle('poss-home', s.possession === 'home'); root.classList.toggle('poss-away', s.possession === 'away');
-    root.classList.toggle('has-banner', !!s.banner); root.classList.toggle('final', s.status === 'final');
+    root.classList.toggle('has-banner', !!s.banner); root.classList.toggle('final', s.status === 'complete');
     root.classList.toggle('clock-running', s.clock.running);
     logo(document.querySelector('[data-logo="home"]'), g.home); logo(document.querySelector('[data-logo="away"]'), g.away);
     dots(document.querySelector('[data-timeouts="home"]'), s.home.timeoutsLeft, timeoutCap(s.rules));
@@ -106,7 +108,7 @@ function render() {
     // Idle or practice: drop the per-game colors and state classes so nothing from the last game leaks.
     for (const side of ['home', 'away']) {
       for (const v of ['color', 'accent']) root.style.removeProperty(`--${side}-${v}`);
-      root.classList.remove(`${side}-bonus`, `poss-${side}`);
+      root.classList.remove(`poss-${side}`);
     }
     root.classList.remove('has-banner', 'final', 'clock-running');
     delete root.dataset.homeSide; delete root.dataset.swapped;

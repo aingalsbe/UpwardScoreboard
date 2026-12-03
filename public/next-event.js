@@ -9,27 +9,35 @@ const dowOf = (d) => new Date(`${d}T12:00:00Z`).getUTCDay();
 export const addDays = (d, n) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 
 /**
- * nextEvent({ today 'YYYY-MM-DD', now 'HH:MM', gameDays [{date, first}], practice { days [{day, start, end}], basketball, cheer }, kind? })
- * -> { type: 'game'|'practice', date, time } | null. A game day counts while its first tip-off is still ahead; a
- * practice night counts until it ends (today) and only if it has slots (of `kind` when given: 'basketball'|'cheer').
+ * nextEvent({ today 'YYYY-MM-DD', now 'HH:MM', gameDays [{date, first, games?, cancelled?}], practice { days [{day, start, end, cheerStart?, cheerEnd?}], basketball, cheer, blackouts? }, kind? })
+ * -> { type: 'game'|'practice', date, time } | null. A game day counts while its first tip-off is still ahead and not all games are cancelled;
+ * a practice night counts until it ends (today), only if it has slots (of `kind` when given: 'basketball'|'cheer'), and not blacked out.
  * Ties (same date + time) go to the game. practice.range { start, end } limits practice nights to the season dates.
  */
 export function nextEvent({ today, now = '00:00', gameDays = [], practice = null, kind = null }) {
   const n = toMin(now);
-  const g = (gameDays || []).filter((d) => d.date > today || (d.date === today && toMin(d.first) > n)).sort((a, b) => (a.date + a.first < b.date + b.first ? -1 : 1))[0];
+  const g = (gameDays || [])
+    .filter((d) => !(d.games > 0 && d.cancelled >= d.games))
+    .filter((d) => d.date > today || (d.date === today && toMin(d.first) > n))
+    .sort((a, b) => (a.date + a.first < b.date + b.first ? -1 : 1))[0];
   const game = g ? { type: 'game', date: g.date, time: g.first } : null;
   let prac = null;
   if (practice) {
     const lists = kind ? [practice[kind] || []] : [practice.basketball || [], practice.cheer || []];
     const has = (day) => lists.some((l) => l.some((x) => x.day === day));
     const range = practice.range?.start && practice.range?.end ? practice.range : null;
+    const blackouts = new Set((practice.blackouts || []).map((b) => b.date));
     // Season range: no practice before its first or after its last date (no range = weekly forever, demo data).
     const skip = range && today < range.start ? Math.round((Date.parse(`${range.start}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 864e5) : 0;
-    for (let k = skip; k < skip + 8 && !prac; k++) {
+    for (let k = skip; k < skip + 21 && !prac; k++) {
       const date = addDays(today, k);
       if (range && date > range.end) break;
+      if (blackouts.has(date)) continue;
       const d = (practice.days || []).find((x) => x.day === dowOf(date));
-      if (d && has(d.day) && (k > 0 || n < toMin(d.end))) prac = { type: 'practice', date, time: d.start, ...(k === 0 && n >= toMin(d.start) ? { now: true } : {}) };
+      if (!d || !has(d.day)) continue;
+      const start = (kind === 'cheer' && d.cheerStart) || d.start;
+      const end = (kind === 'cheer' && d.cheerEnd) || d.end;
+      if (k > 0 || n < toMin(end)) prac = { type: 'practice', date, time: start, ...(k === 0 && n >= toMin(start) ? { now: true } : {}) };
     }
   }
   if (!game) return prac;

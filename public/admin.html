@@ -19,7 +19,10 @@
       <h1>🏀 Upward Basketball and Cheer · Admin</h1>
       <nav>
         <a href="#today" class="tab">Today</a><a href="#teams" class="tab">Teams</a><a href="#courts" class="tab">Courts</a>
-        <a href="#schedule" class="tab">Schedule</a><a href="#cheer" class="tab">Cheer</a><a href="#data" class="tab">Import / Export</a> <a href="/admin/practice" data-bind="practice-link">Practice (Mon–Thu)</a> <a href="/upwardbasketballscores/lobby" target="_blank" rel="noopener" data-bind="lobby-link">Lobby TV ↗</a> <a href="/upwardbasketballscores/lobby?day=sat&amp;at=11:00" target="_blank" rel="noopener" data-bind="lobby-demo-link">Lobby demo (Sat 11 AM) ↗</a>
+        <a href="#schedule" class="tab">Schedule</a><a href="#cheer" class="tab">Cheer</a><a href="#data" class="tab">Import / Export</a>
+        <a href="/admin/practice" data-bind="practice-link">Practice (Mon–Thu)</a>
+        <a href="/lobby" target="_blank" rel="noopener" data-bind="lobby-link">Lobby TV ↗</a>
+        <a href="/" class="tab-sub">Venue Hub</a>
         <button id="logout" class="link">Log out</button>
       </nav>
     </header>
@@ -32,21 +35,25 @@
       </div>
       <h2>Today's courts</h2>
       <div id="court-cards" class="cards"></div>
-      <h2>Games</h2>
+      <div class="section-bar">
+        <h2 id="today-games-title">Games</h2>
+        <div id="today-day-actions" class="day-actions"></div>
+      </div>
       <div class="tbl-wrap"><table class="tbl"><thead><tr><th>When</th><th>Court</th><th>Matchup</th><th>Score</th><th>Status</th><th></th></tr></thead><tbody id="today-games"></tbody></table></div>
     </section>
 
     <section id="teams" class="view">
-      <h2>Season colors</h2>
+      <h2>Season colors &amp; display theme</h2>
       <form id="season-form" class="card form">
         <label>Season <input name="name" id="season-name" maxlength="40"></label>
         <label class="season-swatch dark">Dark color (away) <span class="swatch-wrap"><input type="color" id="season-dark" data-hex-for="dark" aria-label="Dark color swatch"><span class="swatch-sample" aria-hidden="true">White text · 88</span></span><input class="hex" name="dark" placeholder="#RRGGBB" maxlength="7" spellcheck="false" autocomplete="off" pattern="#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})" title="Hex color like #1E90FF (#RGB or #RRGGBB)" aria-label="Dark color (hex)"></label>
         <label class="season-swatch light">Light color (home) <span class="swatch-wrap"><input type="color" id="season-light" data-hex-for="light" aria-label="Light color swatch"><span class="swatch-sample" aria-hidden="true">Dark text · 88</span></span><input class="hex" name="light" placeholder="#RRGGBB" maxlength="7" spellcheck="false" autocomplete="off" pattern="#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})" title="Hex color like #1E90FF (#RGB or #RRGGBB)" aria-label="Light color (hex)"></label>
         <label class="season-swatch cheer">Cheer primary <span class="swatch-wrap"><input type="color" id="season-cheer-primary" data-hex-for="cheerPrimary" aria-label="Cheer primary swatch"><span class="swatch-sample" aria-hidden="true">Auto text · Aa</span></span><input class="hex" name="cheerPrimary" placeholder="#RRGGBB" maxlength="7" spellcheck="false" autocomplete="off" pattern="#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})" title="Hex color like #1E90FF (#RGB or #RRGGBB)" aria-label="Cheer primary (hex)"></label>
         <label class="season-swatch cheer">Cheer secondary <span class="swatch-wrap"><input type="color" id="season-cheer-secondary" data-hex-for="cheerSecondary" aria-label="Cheer secondary swatch"><span class="swatch-sample" aria-hidden="true">Auto text · Aa</span></span><input class="hex" name="cheerSecondary" placeholder="#RRGGBB" maxlength="7" spellcheck="false" autocomplete="off" pattern="#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})" title="Hex color like #1E90FF (#RGB or #RRGGBB)" aria-label="Cheer secondary (hex)"></label>
+        <label class="swap-toggle full"><input type="checkbox" name="festive" id="season-festive" checked> Festive look (Spirit Night decorations &amp; accents on TVs and Lobby)</label>
         <p class="muted full">Every team wears one of these two. Home = light and away = dark unless a game has "Swap colors" ticked. Cheer screens use Cheer primary and Cheer secondary.</p>
         <div class="contrast-warn season-contrast full" id="season-contrast" role="status" aria-live="polite" hidden></div>
-        <div class="actions"><button class="primary" id="season-save">Save season colors</button></div>
+        <div class="actions"><button class="primary" id="season-save">Save season settings</button></div>
       </form>
       <h2>Teams</h2>
       <form id="team-form" class="card form">
@@ -56,9 +63,9 @@
         <label>Grade <input name="grade" maxlength="30" placeholder="1st-2nd Grade" list="grade-list"></label>
         <datalist id="grade-list"><option value="Kindergarten"><option value="1st-2nd Grade"><option value="3rd-4th Grade"><option value="5th-6th Grade"></datalist>
         <label>Gender <select name="gender"><option value="">—</option><option>Boys</option><option>Girls</option></select></label>
-        <label>Coach (first name) <input name="coach" maxlength="30" placeholder="Mike"></label>
+        <label>Coach <input name="coach" maxlength="60" placeholder="Mike Smith"></label>
         <label>Logo URL <input name="logo_url" placeholder="https://… (optional)"></label>
-        <label>…or upload logo <input type="file" name="logo_file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml"></label>
+        <label>…or upload logo <input type="file" name="logo_file" accept="image/png,image/jpeg,image/gif,image/webp"></label>
         <div class="actions"><button class="primary" id="team-save">Add team</button><button type="reset" class="link">Clear</button></div>
       </form>
       <label class="grade-filter">Grade <select id="team-grade-filter" data-grade-filter="teams"><option value="">All grades</option></select></label>
@@ -81,32 +88,43 @@
     </section>
 
     <section id="schedule" class="view">
-      <h2>Schedule a game</h2>
-      <form id="game-form" class="card form">
-        <input type="hidden" name="id">
-        <label>Court <select name="court_id" required></select></label>
-        <label>When (league time) <input type="datetime-local" name="scheduled_at"></label>
-        <label>Division <input name="division" placeholder="1st-2nd Grade Boys" list="division-list"></label>
-        <datalist id="division-list"><option value="Kindergarten"><option value="1st-2nd Grade Boys"><option value="1st-2nd Grade Girls"><option value="3rd-4th Grade Boys"><option value="3rd-4th Grade Girls"><option value="5th-6th Grade Boys"><option value="5th-6th Grade Girls"></datalist>
-        <label>Home <select name="home_team_id" required></select></label>
-        <label>Away <select name="away_team_id" required></select></label>
-        <label class="swap-toggle"><input type="checkbox" name="swap_colors" id="swap-colors"> Swap colors (home wears dark, away wears light)</label>
-        <label>Home locker room <input name="home_locker" maxlength="8" placeholder="CH"></label>
-        <label>Away locker room <input name="away_locker" maxlength="8" placeholder="2"></label>
-        <p class="muted full">Locker rooms change every week (no default). Cheer squads are set per time slot on the Cheer tab.</p>
-        <details class="full advanced"><summary>Advanced: matchup display names</summary>
-          <div class="form">
-            <label>Home display name <input name="homeName"></label>
-            <label>Away display name <input name="awayName"></label>
-            <p class="muted full">Every game uses the season colors: light at home, dark away (tick "Swap colors" to flip them).</p>
-          </div>
-        </details>
-        <div class="actions"><button class="primary" id="game-save">Add game</button><button type="reset" class="link">Clear</button></div>
-      </form>
+      <details id="schedule-form-wrap" class="card schedule-form-wrap">
+        <summary><strong id="schedule-form-summary">+ Schedule a game</strong></summary>
+        <form id="game-form" class="form">
+          <input type="hidden" name="id">
+          <label>Court <select name="court_id" required></select></label>
+          <label>When (league time) <input type="datetime-local" name="scheduled_at"></label>
+          <label>Division <input name="division" placeholder="1st-2nd Grade Boys" list="division-list"></label>
+          <datalist id="division-list"><option value="Kindergarten"><option value="1st-2nd Grade Boys"><option value="1st-2nd Grade Girls"><option value="3rd-4th Grade Boys"><option value="3rd-4th Grade Girls"><option value="5th-6th Grade Boys"><option value="5th-6th Grade Girls"></datalist>
+          <label>Home <select name="home_team_id" required></select></label>
+          <label>Away <select name="away_team_id" required></select></label>
+          <label class="swap-toggle"><input type="checkbox" name="swap_colors" id="swap-colors"> Swap colors (home wears dark, away wears light)</label>
+          <label>Home locker room <input name="home_locker" maxlength="8" placeholder="court default"></label>
+          <label>Away locker room <input name="away_locker" maxlength="8" placeholder="court default"></label>
+          <p class="muted full">Default locker rooms are set by court (Full/West/East). Leave blank to use the court default, or enter an override. Cheer squads are set per hour on the Cheer tab.</p>
+          <details class="full advanced"><summary>Advanced: matchup display names</summary>
+            <div class="form">
+              <label>Home display name <input name="homeName"></label>
+              <label>Away display name <input name="awayName"></label>
+              <p class="muted full">Every game uses the season colors: light at home, dark away (tick "Swap colors" to flip them).</p>
+            </div>
+          </details>
+          <div class="actions"><button class="primary" id="game-save">Add game</button><button type="reset" class="link">Clear</button></div>
+        </form>
+      </details>
       <div class="schedule-warnings" id="schedule-warnings" role="status" aria-live="polite" hidden></div>
       <div class="schedule-warnings slot-warnings" data-slot-warnings role="status" aria-live="polite" hidden></div>
-      <h2>All games</h2>
-      <label class="grade-filter">Grade <select id="game-grade-filter" data-grade-filter="games"><option value="">All grades</option></select></label>
+      <div class="section-bar">
+        <h2 id="schedule-games-title">Games</h2>
+        <div id="schedule-day-actions" class="day-actions"></div>
+      </div>
+      <div class="filter-bar">
+        <label class="grade-filter">Date / Weekend <select id="game-date-filter"><option value="">All dates</option></select></label>
+        <label class="grade-filter">Court <select id="game-court-filter"><option value="">All courts</option></select></label>
+        <label class="grade-filter">Grade <select id="game-grade-filter" data-grade-filter="games"><option value="">All grades</option></select></label>
+        <label class="grade-filter">Status <select id="game-status-filter"><option value="">All statuses</option><option value="scheduled">Scheduled</option><option value="active">Active</option><option value="complete">Complete</option><option value="cancelled">Cancelled</option></select></label>
+        <label class="grade-filter search-filter">Search <input type="search" id="game-search-filter" placeholder="Team name…"></label>
+      </div>
       <div class="tbl-wrap"><table class="tbl"><thead><tr><th>When</th><th>Court</th><th>Grade</th><th>Matchup</th><th>Score</th><th>Status</th><th></th></tr></thead><tbody id="game-rows"></tbody></table></div>
     </section>
 
@@ -115,7 +133,7 @@
       <form id="squad-form" class="card form">
         <input type="hidden" name="id">
         <label>Name <input name="name" required maxlength="40" placeholder="Pep Power"></label>
-        <label>Coach (first name) <input name="coach" maxlength="30" placeholder="Tasha"></label>
+        <label>Coach <input name="coach" maxlength="60" placeholder="Tasha Smith"></label>
         <label>Logo URL <input name="logo_url" placeholder="https://… (optional)"></label>
         <label>…or upload logo <input type="file" name="logo_file" accept="image/png,image/jpeg,image/gif,image/webp"></label>
         <div class="actions"><button class="primary" id="squad-save">Add squad</button><button type="reset" class="link">Clear</button></div>
@@ -123,7 +141,11 @@
       <div class="tbl-wrap"><table class="tbl"><thead><tr><th></th><th>Name</th><th>Coach</th><th>Slots</th><th></th></tr></thead><tbody id="squad-rows"></tbody></table></div>
       <h2>Cheer by time slot</h2>
       <p class="muted">One squad per hour. Cheer is not on a court: the squad cheers for every game that starts in that hour. A game belongs to the hour it starts in (9:05 is in the 9:00 slot). "None" = no cheer that hour.</p>
-      <label class="grade-filter">Date <input type="date" id="slot-date"></label>
+      <div class="filter-bar">
+        <label class="grade-filter">Game date <select id="slot-date-pick"><option value="">Pick a game day…</option></select></label>
+        <label class="grade-filter">Date <input type="date" id="slot-date"></label>
+        <button class="primary sm" id="save-all-slots" type="button">Save all hours</button>
+      </div>
       <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Hour</th><th>Games</th><th>Squad</th><th>Locker room</th><th></th></tr></thead><tbody id="slot-rows"></tbody></table></div>
       <div class="schedule-warnings slot-warnings" data-slot-warnings role="status" aria-live="polite" hidden></div>
     </section>
@@ -133,7 +155,7 @@
       <div class="cards">
         <div class="card">
           <h3>Teams</h3>
-          <p class="muted">Columns: <code>name, short_name, grade, gender, coach, logo_url</code> (coach: first name, optional) (gender: Boys or Girls; names are unique per grade + gender). Existing names are updated. Old files with color columns still import; the colors are ignored (season colors apply).</p>
+          <p class="muted">Columns: <code>name, short_name, grade, gender, coach, logo_url</code> (coach optional, up to 60 chars; gender: Boys or Girls; names are unique per grade + gender). Existing names are updated. Old files with color columns still import; the colors are ignored (season colors apply).</p>
           <p><a class="button" href="/api/export/teams.csv">Export teams.csv</a></p>
           <input type="file" id="import-teams" accept=".csv,text/csv">
         </div>
@@ -174,7 +196,7 @@
     <label>New date <input type="date" name="date" required></label>
     <label>Tip-off <input type="time" name="time" step="300"></label>
     <label>Reason (optional) <input name="reason" maxlength="200" placeholder="e.g. gym double-booked"></label>
-    <p class="hint">Games are Friday or Saturday only. Live and final games can't be moved.</p>
+    <p class="hint">Games are Friday or Saturday only. Live, completed, and cancelled games can't be moved.</p>
     <div id="resched-preview" aria-live="polite"></div>
     <div class="row"><button type="submit" class="primary" id="resched-save" disabled>Reschedule</button><button type="button" id="resched-cancel">Cancel</button></div>
   </form>

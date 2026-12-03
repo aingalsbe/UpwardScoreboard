@@ -1,14 +1,14 @@
 {
   "name": "upward-scoreboard",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
-  "description": "UpwardScoreboard POC: Score (bench controller), Display (TV + overlay), Admin",
+  "description": "UpwardScoreboard: Score (bench controller), Display (TV + overlay + lobby + practice), Admin",
   "type": "module",
   "main": "dist/src/server.js",
   "scripts": {
     "build": "tsc -p .",
     "start": "node dist/src/server.js",
-    "test": "tsc -p . && node --test dist/test/",
+    "test": "tsc -p . && node --test dist/test/*.test.js",
     "smoke": "node scripts/smoke.mjs",
     "screenshots": "node scripts/screenshots.mjs",
     "seed:demo": "node dist/src/seed-demo.js",

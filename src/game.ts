@@ -276,6 +276,11 @@ export function newHistory(state: GameState): History { return { present: state,
 export function dispatch(h: History, c: Command, now: number): History {
   const n = apply(h.present, c, now);
   if (n === h.present) return h;
+  // v1.1.1: START_GAME and REOPEN are lifecycle boundaries — Undo must never revert an active game back to
+  // 'scheduled' (orphaning courts.current_game_id) or silently re-complete a reopened game.
+  if (c.type === 'START_GAME' || c.type === 'REOPEN') {
+    return { present: n, past: [], future: [] };
+  }
   if (c.type === 'CLOCK_EXPIRE') {
     // Auto-advance (Release 1) is undoable: Undo goes back to the ended period at 0:00 (stopped), like Prev.
     if (n.period !== h.present.period) {
@@ -290,6 +295,20 @@ export function dispatch(h: History, c: Command, now: number): History {
     return { ...h, present: { ...n, lastLabel: h.present.lastLabel } };
   }
   return { present: n, past: [...h.past, h.present].slice(-HISTORY_LIMIT), future: [] };
+}
+
+/**
+ * True when an active game has just been loaded and has zero scoring, clock, period, timeout or possession activity.
+ * Scorekeepers can safely "Back to games" (unload) an untouched game without locking a false 0-0 final.
+ */
+export function isUntouchedGame(h: History): boolean {
+  const s = h.present;
+  if (s.status !== 'active' || h.past.length > 0) return false;
+  if (s.period !== 1 || s.clock.running || s.clock.remainingMs !== s.rules.periodLengthMs) return false;
+  if (s.home.score !== 0 || s.away.score !== 0 || s.home.fouls !== 0 || s.away.fouls !== 0) return false;
+  if (s.possession !== null || s.banner !== null) return false;
+  const cap = timeoutCap(s.rules);
+  return s.home.timeoutsLeft === cap && s.away.timeoutsLeft === cap;
 }
 
 function restore(target: GameState, current: GameState, keepClock: boolean, label: string): GameState {

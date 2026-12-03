@@ -17,7 +17,7 @@ import { HttpError, decodeLogo, safeLogoUrl } from './logo.js';
 import { logoFile, loadLogos, formatReport } from './logo-files.js';
 import { seedSeason, SeasonRefusedError } from './seed-season.js';
 import { teamLocker, cheerLocker } from './season-config.js';
-import { loadPractice, loadPracticeRange, validatePractice, savePractice, droppedSlots, practiceDisplayOf } from './practice.js';
+import { loadPractice, loadPracticeRange, loadPracticeBlackouts, setPracticeBlackout, deletePracticeBlackout, validatePractice, savePractice, droppedSlots, practiceDisplayOf } from './practice.js';
 import {
   PRACTICE_BUZZ_MS, PRACTICE_CLOCK_KEY, PracticeClockControl, PracticeData, PracticeView,
   currentPractice, dueBuzzEvents, nextPracticeEventAt, parsePracticeControlRaw,
@@ -25,7 +25,7 @@ import {
 } from './practice-clock.js';
 import {
   History, Command, newHistory, initialState, dispatch, undo, redo, parseCommand, remainingMs, isBonus, normalizeStatus,
-  hiddenGameRefusal, isTeamStatCommand, withFullCourtTimeouts, release1Refusal,
+  hiddenGameRefusal, isTeamStatCommand, withFullCourtTimeouts, release1Refusal, isUntouchedGame,
 } from './game.js';
 import { BRAND, brandText } from './brand.js';
 import QRCode from 'qrcode';
@@ -145,7 +145,10 @@ function armClock(gameId: number, rt: Runtime) {
   const c = rt.history.present.clock;
   if (!c.running) return;
   const ms = remainingMs(c, Date.now());
-  rt.timer = setTimeout(() => { void mutate(gameId, 'system', null, (h) => dispatch(h, { type: 'CLOCK_EXPIRE' }, Date.now()), { type: 'CLOCK_EXPIRE' }); }, ms + 5);
+  rt.timer = setTimeout(() => {
+    void mutate(gameId, 'system', null, (h) => dispatch(h, { type: 'CLOCK_EXPIRE' }, Date.now()), { type: 'CLOCK_EXPIRE' })
+      .catch((e) => console.error(`[clock] expire error for game ${gameId}:`, e?.message ?? e));
+  }, ms + 5);
 }
 
 type Op = (h: History) => History;
@@ -158,21 +161,43 @@ async function mutate(gameId: number, actor: string, cmdId: string | null, op: O
     // Complete locks the final score: no commands, no undo/redo. Only an admin REOPEN gets through.
     if (before.present.status === 'complete' && (logged as any)?.type !== 'REOPEN') throw new HttpError(409, 'This game is complete. The final score is locked (an admin can reopen it).');
     const after = op(before);
-    if (cmdId) { rt.seen.push(cmdId); if (rt.seen.length > 500) rt.seen.shift(); }
-    if (after === before) return { seq: before.present.seq };
+    if (after === before) {
+      if (cmdId) { rt.seen.push(cmdId); if (rt.seen.length > 500) rt.seen.shift(); }
+      return { seq: before.present.seq };
+    }
     const p = after.present;
-    await pool.query(
-      `UPDATE games SET history=$2, status=$3, final_home=$4, final_away=$5, updated_at=now() WHERE id=$1`,
-      [gameId, after, p.status, p.status === 'complete' ? p.home.score : null, p.status === 'complete' ? p.away.score : null]);
-    await pool.query('INSERT INTO game_events(game_id, seq, client_cmd_id, actor, command) VALUES ($1,$2,$3,$4,$5)',
-      [gameId, p.seq, cmdId, actor, JSON.stringify(logged)]);
+    const completing = p.status === 'complete' && before.present.status !== 'complete';
+    let completedCourtSlugs: string[] = [];
+    const dbClient = await pool.connect();
+    try {
+      await dbClient.query('BEGIN');
+      await dbClient.query(
+        `UPDATE games SET history=$2, status=$3, final_home=$4, final_away=$5, updated_at=now() WHERE id=$1`,
+        [gameId, after, p.status, p.status === 'complete' ? p.home.score : null, p.status === 'complete' ? p.away.score : null]);
+      await dbClient.query('INSERT INTO game_events(game_id, seq, client_cmd_id, actor, command) VALUES ($1,$2,$3,$4,$5)',
+        [gameId, p.seq, cmdId, actor, JSON.stringify(logged)]);
+      if (completing) {
+        // court goes idle ("Next up") the moment a game is completed
+        const { rows } = await dbClient.query('UPDATE courts SET current_game_id=NULL WHERE current_game_id=$1 RETURNING slug', [gameId]);
+        completedCourtSlugs = rows.map((r) => r.slug as string);
+      }
+      await dbClient.query('COMMIT');
+    } catch (e) {
+      await dbClient.query('ROLLBACK').catch(() => undefined);
+      throw e;
+    } finally {
+      dbClient.release();
+    }
+    // Only record cmdId as seen after DB commit so transient write failures remain safely retryable.
+    if (cmdId) { rt.seen.push(cmdId); if (rt.seen.length > 500) rt.seen.shift(); }
     rt.history = after;
     armClock(gameId, rt);
-    if ((logged as any)?.type === 'CLOCK_EXPIRE') await buzzGame(gameId, 'period'); // end of every period: buzzer first, then the new state
-    if (p.status === 'complete' && before.present.status !== 'complete') {
-      // court goes idle ("Next up") the moment a game is completed
-      const { rows } = await pool.query('UPDATE courts SET current_game_id=NULL WHERE current_game_id=$1 RETURNING slug', [gameId]);
-      for (const r of rows) await broadcastCourt(r.slug);
+    if ((logged as any)?.type === 'CLOCK_EXPIRE') {
+      if (completing) { for (const slug of completedCourtSlugs) broadcastBuzzer(slug, 'period'); }
+      else await buzzGame(gameId, 'period');
+    }
+    if (completing) {
+      for (const slug of completedCourtSlugs) await broadcastCourt(slug);
     } else await broadcastGame(gameId);
     return { seq: p.seq };
   });
@@ -226,8 +251,8 @@ function serializePractice<T>(fn: () => Promise<T>): Promise<T> {
 async function loadPracticeData(force = false): Promise<PracticeData> {
   const now = Date.now();
   if (!force && practiceCache && now - practiceCache.loadedAt < 60_000) return practiceCache.data;
-  const [sched, range] = await Promise.all([loadPractice(pool), loadPracticeRange(pool)]);
-  const data: PracticeData = { ...sched, range };
+  const [sched, range, blackouts] = await Promise.all([loadPractice(pool), loadPracticeRange(pool), loadPracticeBlackouts(pool)]);
+  const data: PracticeData = { ...sched, range, blackouts };
   practiceCache = { data, loadedAt: now };
   return data;
 }
@@ -313,6 +338,15 @@ async function syncPracticeUnlocked(forceReload = false, nowOverride?: number) {
   return { cur, changed, buzzed, data };
 }
 
+/** Pure read of the current practice view without mutating lastPracticeSlotKey, buzz state, or practiceTimer. */
+async function readPracticeViewUnlocked(nowOverride?: number): Promise<PracticeView | null> {
+  const data = await loadPracticeData(false);
+  const nowMs = nowOverride ?? Date.now();
+  const stored = parsePracticeControlRaw(await readPracticeControlRow());
+  const cur = currentPractice(data, nowMs, stored);
+  return cur?.view ?? null;
+}
+
 async function tickPractice() {
   try {
     const { changed, buzzed } = await serializePractice(() => syncPracticeUnlocked(false));
@@ -336,20 +370,24 @@ async function reloadPracticeAndRefresh() {
 }
 
 async function currentPracticeView(nowOverride?: number): Promise<PracticeView | null> {
-  const { cur } = await serializePractice(() => syncPracticeUnlocked(false, nowOverride));
-  return cur?.view ?? null;
+  return serializePractice(() => readPracticeViewUnlocked(nowOverride));
 }
 
 // ------------------------------------------------------------ view models
 // Season colors: every team wears the season's dark or light color. Default home = light, away = dark;
 // games.swap_colors flips it. Per-game theme colors are retired: displays never read them (the stored values stay in the DB, unused).
-let season = { name: '2026–27 Upward', dark: '#800000', light: '#FFC72C', cheerPrimary: '#FFC72C', cheerSecondary: '#800000' };
+let season = { name: '2026–27 Upward', dark: '#800000', light: '#FFC72C', cheerPrimary: '#FFC72C', cheerSecondary: '#800000', festive: true };
 // slice(7) would turn season_cheer_primary into cheer_primary, not cheerPrimary. Map explicitly.
 const SEASON_KEY = { season_name: 'name', season_dark: 'dark', season_light: 'light', season_cheer_primary: 'cheerPrimary', season_cheer_secondary: 'cheerSecondary' } as const;
 async function loadSeason() {
-  const { rows } = await pool.query(`SELECT key, value FROM settings WHERE key IN ('season_name','season_dark','season_light','season_cheer_primary','season_cheer_secondary')`);
+  const { rows } = await pool.query(`SELECT key, value FROM settings WHERE key IN ('season_name','season_dark','season_light','season_cheer_primary','season_cheer_secondary','festive_look')`);
   const got = new Set(rows.map((r) => r.key as string));
-  for (const r of rows) { const k = SEASON_KEY[r.key as keyof typeof SEASON_KEY]; if (k) season[k] = r.value; }
+  for (const r of rows) {
+    if (r.key === 'festive_look') { season.festive = r.value !== 'false'; continue; }
+    const k = SEASON_KEY[r.key as keyof typeof SEASON_KEY];
+    if (k) season[k] = r.value;
+  }
+  if (!got.has('festive_look')) season.festive = true;
   // A missing cheer row follows the season pair (the migration normally writes the rows).
   if (!got.has('season_cheer_primary')) season.cheerPrimary = season.light;
   if (!got.has('season_cheer_secondary')) season.cheerSecondary = season.dark;
@@ -378,7 +416,7 @@ function teamView(r: any, prefix: string, theme: any, side: 'home' | 'away') {
     accent: season[wear === 'light' ? 'dark' : 'light'],
     logo: theme[`${side}Logo`] || (r[`${prefix}_has_logo`] ? `/logos/${id}` : r[`${prefix}_logo_url`] || null),
     locker: teamLocker(r.court_slug, side, r[`${side}_locker`]), // court rule (LOCKER_ROOMS); a stored per-game locker overrides
-    coach: r[`${side}_coach`] || null, // first name; never sent to the scorekeeper (see scorekeeperView)
+    coach: r[`${side}_coach`] || null, // full name; never sent to the scorekeeper (see scorekeeperView)
   };
 }
 
@@ -425,11 +463,11 @@ async function courtSnapshot(slug: string, nowOverride?: number) {
     FROM games g JOIN teams h ON h.id=g.home_team_id JOIN teams a ON a.id=g.away_team_id WHERE g.court_id=$1`;
   const nextUp = (await pool.query(`${lite} AND g.status='scheduled' AND g.scheduled_at >= date_trunc('day', $2::timestamptz) ORDER BY g.scheduled_at, g.id LIMIT 1`, [c.id, NOW])).rows[0] || null;
   const lastFinal = (await pool.query(`${lite} AND g.status='complete' AND g.scheduled_at::date = $2::timestamptz::date ORDER BY g.updated_at DESC LIMIT 1`, [c.id, NOW])).rows[0] || null;
-  // Scorekeeper game picker: today's games on this court that aren't complete. With none today, the court's next
-  // game day within a week (e.g. the demo weekend on a weekday); those rows carry is_today=false + day.
-  let today = (await pool.query(`${lite} AND g.status <> 'complete' AND g.scheduled_at::date = $2::timestamptz::date ORDER BY g.scheduled_at, g.id`, [c.id, NOW])).rows;
-  if (!today.length) today = (await pool.query(`${lite} AND g.status <> 'complete' AND g.scheduled_at::date = (SELECT min(x.scheduled_at::date) FROM games x
-      WHERE x.court_id=$1 AND x.status <> 'complete' AND x.scheduled_at::date > $2::timestamptz::date AND x.scheduled_at < $2::timestamptz + interval '7 days') ORDER BY g.scheduled_at, g.id`, [c.id, NOW])).rows;
+  // Scorekeeper game picker: today's playable games on this court (excluding complete & cancelled). With none today,
+  // the court's next game day within a week (e.g. the demo weekend on a weekday); those rows carry is_today=false + day.
+  let today = (await pool.query(`${lite} AND g.status IN ('scheduled', 'active') AND g.scheduled_at::date = $2::timestamptz::date ORDER BY g.scheduled_at, g.id`, [c.id, NOW])).rows;
+  if (!today.length) today = (await pool.query(`${lite} AND g.status IN ('scheduled', 'active') AND g.scheduled_at::date = (SELECT min(x.scheduled_at::date) FROM games x
+      WHERE x.court_id=$1 AND x.status IN ('scheduled', 'active') AND x.scheduled_at::date > $2::timestamptz::date AND x.scheduled_at < $2::timestamptz + interval '7 days') ORDER BY g.scheduled_at, g.id`, [c.id, NOW])).rows;
   const upNext = (await pool.query(
     `SELECT g.id, to_char(g.scheduled_at AT TIME ZONE current_setting('TimeZone'), 'HH24:MI') AS time,
        to_char(g.scheduled_at AT TIME ZONE current_setting('TimeZone'), 'Dy Mon FMDD') AS day, (g.scheduled_at::date = $3::timestamptz::date) AS is_today, h.name AS home, a.name AS away, g.home_locker, g.away_locker, COALESCE(h.grade, a.grade) AS grade, concat_ws(' ', COALESCE(h.grade, a.grade), CASE WHEN COALESCE(h.grade, a.grade) = 'Kindergarten' THEN NULL ELSE COALESCE(h.gender, a.gender) END) AS label
@@ -437,7 +475,12 @@ async function courtSnapshot(slug: string, nowOverride?: number) {
      WHERE g.court_id=$1 AND g.status='scheduled' AND g.id IS DISTINCT FROM $2 AND g.scheduled_at >= date_trunc('day', $3::timestamptz)
      ORDER BY g.scheduled_at NULLS LAST, g.id LIMIT 3`, [c.id, active?.id ?? null, NOW])).rows;
   // Young grades (2nd and below): flag rows so publicView() strips their scores for non-scorekeeper clients.
-  const flag = (x: any) => (x ? Object.assign(x, { hideScore: isScoreHiddenGrade(x.grade) }) : x);
+  // Also apply court locker room defaults consistently with teamView().
+  const flag = (x: any) => (x ? Object.assign(x, {
+    hideScore: isScoreHiddenGrade(x.grade),
+    home_locker: teamLocker(c.slug, 'home', x.home_locker),
+    away_locker: teamLocker(c.slug, 'away', x.away_locker),
+  }) : x);
   [nextUp, lastFinal, ...today, ...upNext].forEach(flag);
   return { type: 'state', serverNow, league: LEAGUE_NAME, church: { name: CHURCH_NAME, logo: CHURCH_LOGO_URL }, season, court: { slug: c.slug, name: c.name }, game, practice, upNext, nextUp, lastFinal, today };
 }
@@ -461,6 +504,7 @@ async function gameViewNorm(gameId: number) {
     home: { ...teamView(r, 'home_team', theme, 'home'), bonus: isBonus(s, 'home') },
     away: { ...teamView(r, 'away_team', theme, 'away'), bonus: isBonus(s, 'away') },
     state: s, canUndo: rt.history.past.length > 0, canRedo: rt.history.future.length > 0,
+    untouched: isUntouchedGame(rt.history),
     redoLabel: rt.history.future[0]?.lastLabel ?? null, // QA L(a): K-2nd scorekeeper disables Redo of a score/foul/timeout
   };
 }
@@ -468,13 +512,18 @@ async function gameViewNorm(gameId: number) {
 // -------------------------------------------------------------- websockets
 interface Client { ws: WebSocket; court: string; role: 'tv' | 'overlay' | 'score' | 'viewer' | 'schedule' | 'season'; authed: boolean; qrVer?: number | null; date?: string; /** No day/date param: follow the next game day. */ auto?: boolean; /** League-local date `date` was last resolved against. */ autoToday?: string; /** `today` of the last schedule snapshot sent. */ sentToday?: string; }
 const clients = new Set<Client>();
+const MAX_WS_CLIENTS = Number(process.env.MAX_WS_CLIENTS || 500);
+const WS_RATE_LIMIT_PER_SEC = 60;
+const WS_MAX_INBOX_DEPTH = 64;
 
 /**
  * Scorekeepers never get cheer squad data (TV/overlay only) nor any coach name (deep-stripped). Everyone else
  * (tv, overlay, viewer, lobby/schedule) gets publicView: no scores for 2nd Grade and below.
+ * Unauthenticated scorekeeper sockets also pass through publicView until PIN/QR/admin auth succeeds.
  */
 function forRole(c: Client, msg: any) {
-  return c.role === 'score' ? scorekeeperView(msg) : publicView(msg);
+  if (c.role === 'score') return c.authed ? scorekeeperView(msg) : scorekeeperView(publicView(msg));
+  return publicView(msg);
 }
 function send(c: Client, msg: unknown) {
   if (c.ws.readyState !== WebSocket.OPEN) return;
@@ -534,19 +583,49 @@ const seasonMsg = () => ({ type: 'state', kind: 'season', serverNow: Date.now(),
 function broadcastSeason() { const m = seasonMsg(); for (const c of clients) if (c.role === 'season') send(c, m); }
 /** Inline <style> with the season variables, injected into every HTML page so the first paint already has them. */
 function seasonStyle() { return seasonCss(season); }
-async function broadcastCourt(slug: string, nowOverride?: number) {
-  scheduleChanged();
+async function broadcastCourt(slug: string, nowOverride?: number, notifySchedule = true) {
+  if (notifySchedule) scheduleChanged();
   const targets = [...clients].filter((c) => c.court === slug);
   if (!targets.length) return;
   const snap = await courtSnapshot(slug, nowOverride);
   if (!snap) return;
-  const controllers = targets.filter((c) => c.role === 'score' && c.authed).length;
-  const tvs = targets.filter((c) => c.role === 'tv' || c.role === 'overlay').length;
-  for (const c of targets) send(c, { ...snap, presence: { controllers, displays: tvs } });
+  const presence = courtPresence(slug);
+  for (const c of targets) send(c, { ...snap, presence });
 }
 async function broadcastGame(gameId: number) {
   const { rows } = await pool.query('SELECT slug FROM courts WHERE current_game_id=$1', [gameId]);
   for (const r of rows) await broadcastCourt(r.slug);
+}
+
+/** Unload a game that was picked by mistake, only if untouched (0-0, clock never started, no commands). */
+async function unloadUntouchedGame(gameId: number, courtSlug: string): Promise<void> {
+  const rt = await getRuntime(gameId);
+  const run = rt.queue.then(async () => {
+    if (!isUntouchedGame(rt.history)) {
+      throw new HttpError(409, 'This game has already started. Use Admin to change or reset it.');
+    }
+    const dbClient = await pool.connect();
+    try {
+      await dbClient.query('BEGIN');
+      await dbClient.query('UPDATE courts SET current_game_id=NULL WHERE current_game_id=$1', [gameId]);
+      const r = await dbClient.query(
+        `UPDATE games SET status='scheduled', history=NULL, final_home=NULL, final_away=NULL, updated_at=now() WHERE id=$1 AND status='active'`,
+        [gameId],
+      );
+      if (!r.rowCount) throw new HttpError(409, 'This game is no longer active on this court.');
+      await dbClient.query('COMMIT');
+    } catch (e) {
+      await dbClient.query('ROLLBACK').catch(() => undefined);
+      throw e;
+    } finally {
+      dbClient.release();
+    }
+    clearTimeout(rt.timer);
+    runtimes.delete(gameId);
+    await broadcastCourt(courtSlug);
+  });
+  rt.queue = run.catch(() => undefined);
+  return run;
 }
 
 function attachWs(server: http.Server) {
@@ -556,6 +635,7 @@ function attachWs(server: http.Server) {
   server.on('upgrade', (req, socket, head) => {
     const p = new URL(req.url || '/', 'http://x').pathname;
     if (p !== '/ws' && p !== LEGACY_PREFIX + '/ws') { socket.write('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'); socket.destroy(); return; }
+    if (clients.size >= MAX_WS_CLIENTS) { socket.write('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n'); socket.destroy(); return; }
     wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
   });
   wss.on('connection', (ws, req) => {
@@ -585,7 +665,13 @@ function attachWs(server: http.Server) {
       ws.ping();
       send(client, { type: 'time', serverNow: Date.now() }); // also feeds the client-side watchdog
     }, 2000);
-    ws.on('close', () => { clearInterval(hb); clients.delete(client); if (role !== 'schedule' && role !== 'season') void broadcastCourt(court); });
+    ws.on('close', () => {
+      clearInterval(hb);
+      clients.delete(client);
+      if (role === 'tv' || role === 'overlay' || (role === 'score' && client.authed)) {
+        void broadcastCourt(court, undefined, false).catch((e) => console.error('[ws] close broadcast:', e?.message ?? e));
+      }
+    });
     // QA B1 (Release 1): handle this socket's messages strictly in arrival order. The handler awaits DB reads (current
     // game, gameHidesScore, gameIsFullCourt) before mutate() queues the change, and score.js flush() resends unacked
     // taps in one burst, so a later message could overtake an earlier one (CLOCK_SET 30000 then 45000 ending at 30 s,
@@ -594,12 +680,26 @@ function attachWs(server: http.Server) {
     // stalls the chain. Pings are answered at once (clock-sync RTT; they change nothing). Cross-socket changes are still
     // serialized per game by mutate()'s queue.
     let inbox: Promise<unknown> = Promise.resolve();
+    let inboxDepth = 0;
+    let msgWinStart = Date.now(), msgWinCount = 0;
     ws.on('message', (raw) => {
       lastSeen = Date.now();
       let msg: any;
       try { msg = JSON.parse(String(raw)); } catch { return send(client, { type: 'error', error: 'bad json' }); }
       if (msg?.type === 'ping') return send(client, { type: 'pong', t: msg.t, serverNow: Date.now() });
-      inbox = inbox.then(() => handleMessage(msg)).catch((e) => { try { send(client, { type: 'error', id: msg?.id, error: String(e?.message || e) }); } catch { /* socket gone */ } });
+      const now = Date.now();
+      if (now - msgWinStart >= 1000) { msgWinStart = now; msgWinCount = 0; }
+      if (++msgWinCount > WS_RATE_LIMIT_PER_SEC) {
+        return send(client, { type: 'error', id: msg?.id, error: 'rate limit exceeded' });
+      }
+      if (inboxDepth >= WS_MAX_INBOX_DEPTH) {
+        return send(client, { type: 'error', id: msg?.id, error: 'too many pending messages' });
+      }
+      inboxDepth++;
+      inbox = inbox
+        .then(() => handleMessage(msg))
+        .catch((e) => { try { send(client, { type: 'error', id: msg?.id, error: String(e?.message || e) }); } catch { /* socket gone */ } })
+        .finally(() => { inboxDepth--; });
     });
     const handleMessage = async (msg: any): Promise<unknown> => {
       try {
@@ -611,7 +711,7 @@ function attachWs(server: http.Server) {
             client.autoToday = localDate(now);
           }
           const s = role === 'schedule' ? (client.date ? await scheduleSnapshot(client.date) : null) : await courtSnapshot(court);
-          return s && send(client, s);
+          return s && send(client, role === 'schedule' ? s : { ...s, presence: courtPresence(court) });
         }
         if (role === 'schedule') return send(client, { type: 'error', error: 'read-only schedule screen' });
         if (msg.type === 'auth') {
@@ -620,7 +720,7 @@ function attachWs(server: http.Server) {
           const welcome = (session: string | null, how: string, qrVer: number | null = null) => {
             client.authed = true; client.qrVer = qrVer; pinFails = 0;
             send(client, { type: 'auth', ok: true, how, ...(session ? { session } : {}) });
-            return void broadcastCourt(court);
+            void broadcastCourt(court, undefined, false).catch((e) => console.error('[ws] welcome broadcast:', e?.message ?? e));
           };
           // 1) Session token or admin token: no PIN, no limiter, never locked out.
           const sess = parseCourtSession(msg.session, court);
@@ -672,6 +772,17 @@ function attachWs(server: http.Server) {
           const gid = await activateGame(Number(msg.gameId), court, `pin:${court}`, false);
           return send(client, { type: 'ack', id: msg.id, loaded: gid });
         }
+        if (msg.type === 'unload') { // scorekeeper backs out of a wrongly-picked untouched game
+          if (role !== 'score' || !client.authed) return send(client, { type: 'error', id: msg.id, error: 'read-only: scorekeeper PIN required' });
+          const c = (await pool.query(`SELECT g.id FROM courts c JOIN games g ON g.court_id=c.id AND g.status='active' WHERE c.slug=$1`, [court])).rows[0];
+          if (!c?.id) return send(client, { type: 'error', id: msg.id, error: 'No game is loaded on this court.' });
+          if (msg.gameId && Number(msg.gameId) !== c.id) {
+            send(client, { type: 'error', id: msg.id, error: 'game changed, resyncing' });
+            const s = await courtSnapshot(court); return s && send(client, { ...s, presence: courtPresence(court) });
+          }
+          await unloadUntouchedGame(c.id, court);
+          return send(client, { type: 'ack', id: msg.id, unloaded: c.id });
+        }
         if (msg.type === 'buzzer') { // manual buzzer (full court games only): plays 3 s on this court's TV
           if (role !== 'score' || !client.authed) return send(client, { type: 'error', id: msg.id, error: 'read-only: scorekeeper PIN required' });
           const c = (await pool.query(`SELECT g.id FROM courts c JOIN games g ON g.court_id=c.id AND g.status='active' WHERE c.slug=$1`, [court])).rows[0];
@@ -687,7 +798,7 @@ function attachWs(server: http.Server) {
           if (msg.gameId && Number(msg.gameId) !== c.current_game_id) {
             // controller is looking at a stale game (admin switched games): refuse and resync
             send(client, { type: 'error', id: msg.id, error: 'game changed, resyncing' });
-            const s = await courtSnapshot(court); return s && send(client, s);
+            const s = await courtSnapshot(court); return s && send(client, { ...s, presence: courtPresence(court) });
           }
           const cmdId = typeof msg.id === 'string' ? msg.id.slice(0, 64) : null;
           let r;
@@ -720,9 +831,9 @@ function attachWs(server: http.Server) {
       } catch (e: any) { send(client, { type: 'error', id: msg?.id, error: String(e?.message || e) }); }
     };
     void (async () => {
-      if (role === 'season') return send(client, seasonMsg());
-      if (role === 'schedule') {
-        try {
+      try {
+        if (role === 'season') return send(client, seasonMsg());
+        if (role === 'schedule') {
           if (client.auto) {
             const now = Date.now();
             const date = await defaultScheduleDay(pool, now);
@@ -731,12 +842,20 @@ function attachWs(server: http.Server) {
             if (!client.date) { client.date = date; client.autoToday = localDate(now); }
             if (client.date === date) send(client, snap);
           } else send(client, await scheduleSnapshot(client.date!));
-        } catch (e) { console.error(e); }
-        return;
+          return;
+        }
+        const s = await courtSnapshot(court);
+        if (!s) { send(client, { type: 'error', error: `unknown court "${court}"` }); return; }
+        const presence = courtPresence(court);
+        const payload = { ...s, presence };
+        if (role === 'tv' || role === 'overlay' || (role === 'score' && client.authed)) {
+          for (const c of clients) if (c.court === court) send(c, payload);
+        } else {
+          send(client, payload);
+        }
+      } catch (e: any) {
+        console.error('[ws] initial connect error:', e?.message ?? e);
       }
-      const s = await courtSnapshot(court);
-      if (!s) { send(client, { type: 'error', error: `unknown court "${court}"` }); return; }
-      await broadcastCourt(court); // full snapshot on (re)connect = resync
     })();
   });
 }
@@ -745,19 +864,25 @@ function attachWs(server: http.Server) {
 const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.woff2': 'font/woff2', '.woff': 'font/woff', '.txt': 'text/plain; charset=utf-8' };
 
 function json(res: http.ServerResponse, code: number, body: unknown, headers: Record<string, string> = {}) {
-  res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers });
+  res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store', ...SEC_HEADERS, ...headers });
   res.end(JSON.stringify(body));
 }
 const TOO_LARGE = 'Upload too large. Logos must be 1 MB or smaller; CSV files 2 MB or smaller.';
-/** Read a request body. Oversized bodies are drained (not reset) and rejected with a clean 413. */
+/** Read a request body. Oversized bodies are rejected cleanly with 413 without buffering unbounded data. */
 function readBody(req: http.IncomingMessage, limit = 2 * 1024 * 1024): Promise<string> {
   return new Promise((ok, bad) => {
     const declared = Number(req.headers['content-length'] || 0);
-    if (declared > 20 * 1024 * 1024) return bad(new HttpError(413, TOO_LARGE)); // absurd: don't even drain
-    let size = 0, over = false; const chunks: Buffer[] = [];
-    req.on('data', (c: Buffer) => { size += c.length; if (size > limit) { over = true; chunks.length = 0; } else if (!over) chunks.push(c); });
-    req.on('end', () => (over ? bad(new HttpError(413, TOO_LARGE)) : ok(Buffer.concat(chunks).toString('utf8'))));
-    req.on('error', bad);
+    if (declared > 20 * 1024 * 1024) return bad(new HttpError(413, TOO_LARGE));
+    let size = 0, over = false, settled = false; const chunks: Buffer[] = [];
+    const hardCap = Math.max(limit * 2, 4 * 1024 * 1024);
+    req.on('data', (c: Buffer) => {
+      if (settled) return;
+      size += c.length;
+      if (size > hardCap) { settled = true; chunks.length = 0; req.pause(); return bad(new HttpError(413, TOO_LARGE)); }
+      if (size > limit) { over = true; chunks.length = 0; } else if (!over) chunks.push(c);
+    });
+    req.on('end', () => { if (!settled) { settled = true; (over ? bad(new HttpError(413, TOO_LARGE)) : ok(Buffer.concat(chunks).toString('utf8'))); } });
+    req.on('error', (e) => { if (!settled) { settled = true; bad(e); } });
   });
 }
 const readJson = async (req: http.IncomingMessage) => {
@@ -785,8 +910,6 @@ function teamValues(b: any) {
   if (ge === 'Girls' && !/^lady\s+/i.test(name)) name = `Lady ${name}`;
   if (name.length > 30) throw new HttpError(400, 'name longer than 30 characters');
   const autoShort = name.replace(/^lady\s+/i, '').slice(0, 3);
-  // Aaron 2026-10-23: season colors only, no individual team colors. primary_color/secondary_color are ignored on
-  // input (API and teams.csv) and never exported or read by any display; the DB columns and their data are kept as is.
   return [name, String(b.short_name || autoShort).trim().toUpperCase().slice(0, 4), null, null, safeLogoUrl(b.logo_url), gr, ge] as const;
 }
 /** Resolve a team by name (+ optional grade). Without a grade the name must be unambiguous. */
@@ -803,7 +926,7 @@ async function findTeam(name: string, grade: string | null, gender: string | nul
   if (grade) {
     const inGrade = rows.filter((t) => (t.grade ? gradeOf(t.grade) : null) === grade);
     if (inGrade.length > 1) return { error: `"${name}" exists in ${grade} ${inGrade.map((t) => t.gender || 'no gender').join(' and ')}; fill the gender column` };
-    return inGrade[0] ?? (all.length === 1 ? all[0] : null); // single team elsewhere: the grade/gender check explains the mismatch
+    return inGrade[0] ?? (all.length === 1 ? all[0] : null);
   }
   if (rows.length > 1) return { error: `"${name}" exists in ${rows.map((t) => divisionLabel(t.grade, t.gender) || 'no grade').join(' and ')}; fill the grade (and gender) column` };
   return rows[0] ?? null;
@@ -818,21 +941,32 @@ async function upsertTeamRaw(b: any, id?: number) {
   coachOf(b.coach); // validate before any write
   const logo = decodeLogo(b.logo_data_url);
   if (id) {
-    await pool.query('UPDATE teams SET name=$2, short_name=$3, logo_url=$4 WHERE id=$1', [id, vals[0], vals[1], vals[4]]); // team colors: never written (season colors only)
-    if ('grade' in b) {
-      await pool.query('UPDATE teams SET grade=$2, grade_order=$3 WHERE id=$1', [id, vals[5], gradeOrder(vals[5])]);
-      if (vals[5] === 'Kindergarten') await pool.query('UPDATE teams SET gender=NULL WHERE id=$1', [id]);
-    }
-    if ('gender' in b) {
-      const curGr = 'grade' in b ? vals[5] : (await pool.query('SELECT grade FROM teams WHERE id=$1', [id])).rows[0]?.grade;
-      await pool.query('UPDATE teams SET gender=$2 WHERE id=$1', [id, curGr === 'Kindergarten' ? null : vals[6]]);
-    }
-    if ('coach' in b) await pool.query('UPDATE teams SET coach=$2 WHERE id=$1', [id, coachOf(b.coach)]);
-    if (logo) await pool.query('UPDATE teams SET logo_data=$2, logo_mime=$3 WHERE id=$1', [id, logo.data, logo.mime]);
-    if (b.remove_logo) await pool.query('UPDATE teams SET logo_data=NULL, logo_mime=NULL WHERE id=$1', [id]);
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      // Preserve existing logo_url when omitted from partial updates (e.g. filling a coach).
+      if ('logo_url' in b) {
+        const nextUrl = vals[4];
+        await client.query(`UPDATE teams SET name=$2, short_name=$3, logo_url=$4${nextUrl && !logo ? ', logo_data=NULL, logo_mime=NULL' : ''} WHERE id=$1`, [id, vals[0], vals[1], nextUrl]);
+      } else {
+        await client.query('UPDATE teams SET name=$2, short_name=$3 WHERE id=$1', [id, vals[0], vals[1]]);
+      }
+      if ('grade' in b) {
+        await client.query('UPDATE teams SET grade=$2, grade_order=$3 WHERE id=$1', [id, vals[5], gradeOrder(vals[5])]);
+        if (vals[5] === 'Kindergarten') await client.query('UPDATE teams SET gender=NULL WHERE id=$1', [id]);
+      }
+      if ('gender' in b) {
+        const curGr = 'grade' in b ? vals[5] : (await client.query('SELECT grade FROM teams WHERE id=$1', [id])).rows[0]?.grade;
+        await client.query('UPDATE teams SET gender=$2 WHERE id=$1', [id, curGr === 'Kindergarten' ? null : vals[6]]);
+      }
+      if ('coach' in b) await client.query('UPDATE teams SET coach=$2 WHERE id=$1', [id, coachOf(b.coach)]);
+      if (logo) await client.query('UPDATE teams SET logo_data=$2, logo_mime=$3, logo_url=NULL WHERE id=$1', [id, logo.data, logo.mime]);
+      if (b.remove_logo) await client.query('UPDATE teams SET logo_data=NULL, logo_mime=NULL, logo_url=NULL WHERE id=$1', [id]);
+      await client.query('COMMIT');
+    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
     return id;
   }
-  const r = await pool.query(`INSERT INTO teams(name, short_name, logo_url, logo_data, logo_mime, grade, grade_order, gender, coach) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`, [vals[0], vals[1], vals[4], logo?.data ?? null, logo?.mime ?? null, vals[5], gradeOrder(vals[5]), vals[6], coachOf(b.coach)]);
+  const r = await pool.query(`INSERT INTO teams(name, short_name, logo_url, logo_data, logo_mime, grade, grade_order, gender, coach) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`, [vals[0], vals[1], logo ? null : vals[4], logo?.data ?? null, logo?.mime ?? null, vals[5], gradeOrder(vals[5]), vals[6], coachOf(b.coach)]);
   return r.rows[0].id as number;
 }
 
@@ -845,30 +979,30 @@ async function refreshAllCourts() {
 /**
  * Shared-floor rule: returns a message naming the first game on a conflicting court (see
  * courts.conflicts_with, symmetric) whose [start, start+length) overlaps the given slot, else null.
- * Same-court and West/East overlaps are not checked here.
+ * Cancelled games never block other games.
  */
-/** skipFinals: ignore completed games (restoring finals from CSV: finals never block each other). */
-async function floorConflict(courtId: number | null, ts: Date | null, durMin: number | null, excludeId: number | null, skipFinals = false): Promise<string | null> {
+async function floorConflict(courtId: number | null, ts: Date | null, durMin: number | null, excludeId: number | null, skipFinals = false, q: Qy = pool): Promise<string | null> {
   if (!courtId || !ts) return null;
-  const { rows } = await pool.query(`
+  const { rows } = await q.query(`
     SELECT g.id, c.name AS court, me.name AS me, h.name AS home, a.name AS away,
-      to_char(g.scheduled_at AT TIME ZONE current_setting('TimeZone'), 'YYYY-MM-DD HH24:MI') AS start,
-      to_char((g.scheduled_at + make_interval(mins => COALESCE(g.duration_min, $5))) AT TIME ZONE current_setting('TimeZone'), 'HH24:MI') AS end_at
+      to_char(g.scheduled_at AT TIME ZONE $7, 'YYYY-MM-DD HH24:MI') AS start,
+      to_char((g.scheduled_at + make_interval(mins => COALESCE(g.duration_min, $5))) AT TIME ZONE $7, 'HH24:MI') AS end_at
     FROM games g JOIN courts c ON c.id = g.court_id JOIN courts me ON me.id = $1
       JOIN teams h ON h.id = g.home_team_id JOIN teams a ON a.id = g.away_team_id
     WHERE g.id IS DISTINCT FROM $4 AND g.scheduled_at IS NOT NULL AND c.id <> me.id
+      AND g.status <> 'cancelled'
       AND (c.slug = ANY(me.conflicts_with) OR me.slug = ANY(c.conflicts_with))
       AND g.scheduled_at < $2::timestamptz + make_interval(mins => $3)
       AND $2::timestamptz < g.scheduled_at + make_interval(mins => COALESCE(g.duration_min, $5))
       AND (NOT $6::boolean OR g.status <> 'complete')
-    ORDER BY g.scheduled_at, g.id LIMIT 1`, [courtId, ts, durMin ?? GAME_MINUTES, excludeId, GAME_MINUTES, skipFinals]);
+    ORDER BY g.scheduled_at, g.id LIMIT 1`, [courtId, ts, durMin ?? GAME_MINUTES, excludeId, GAME_MINUTES, skipFinals, LEAGUE_TZ]);
   const c = rows[0];
   return c ? `overlaps game #${c.id} on ${c.court} (${c.home} vs ${c.away}, ${c.start}-${c.end_at}); ${c.me} and ${c.court} share the floor and can't be used at the same time` : null;
 }
 type Qy = { query: (text: string, params?: any[]) => Promise<any> };
 /**
  * Reschedule + PUT checks beyond the shared floor: same-court overlap and a team already playing at that time.
- * Returns error messages ([] = ok). Overlap = [start, start + length) intersects (default length GAME_MINUTES).
+ * Cancelled games never block other games.
  */
 async function slotConflicts(q: Qy, courtId: number | null, ts: Date | null, durMin: number | null, excludeId: number | null, teamIds: number[], skipFinals = false): Promise<string[]> {
   if (!ts) return [];
@@ -877,6 +1011,7 @@ async function slotConflicts(q: Qy, courtId: number | null, ts: Date | null, dur
       to_char(g.scheduled_at AT TIME ZONE $6, 'Dy HH24:MI') AS start
     FROM games g LEFT JOIN courts c ON c.id = g.court_id JOIN teams h ON h.id = g.home_team_id JOIN teams a ON a.id = g.away_team_id
     WHERE g.id IS DISTINCT FROM $3 AND g.scheduled_at IS NOT NULL
+      AND g.status <> 'cancelled'
       AND g.scheduled_at < $1::timestamptz + make_interval(mins => $2)
       AND $1::timestamptz < g.scheduled_at + make_interval(mins => COALESCE(g.duration_min, $5))
       AND ((g.court_id = $4) OR g.home_team_id = ANY($7) OR g.away_team_id = ANY($7))
@@ -913,10 +1048,10 @@ const lockerOf = (v: unknown, field = 'locker'): string | null => {
   if (t.length > 8) throw new HttpError(400, `${field} "${t.slice(0, 12)}" is longer than 8 characters (use a short room name like CH or 2)`);
   return t;
 };
-/** Coach: first name only, max 30; a typed "Coach " prefix is dropped (pages render "Coach <name>"). */
+/** Coach: full name, max 60; a typed "Coach " prefix is dropped (pages render "Coach <name>"). */
 const coachOf = (v: unknown): string | null => {
   const t = String(v ?? '').trim().replace(/^coach\s+/i, '').trim(); if (!t) return null;
-  if (t.length > 30) throw new HttpError(400, `coach "${t.slice(0, 20)}…" is longer than 30 characters (first name only)`);
+  if (t.length > 60) throw new HttpError(400, `coach "${t.slice(0, 20)}…" is longer than 60 characters`);
   return t;
 };
 const EXTRA_COLS = ['swap_colors', 'home_locker', 'away_locker'];
@@ -932,11 +1067,6 @@ async function setSquadLogo(sid: number, url: string | null | undefined, upload:
   if (url !== undefined) await pool.query(`UPDATE cheer_squads SET logo_url=$2${url ? ', logo_data=NULL, logo_mime=NULL' : ''} WHERE id=$1`, [sid, url]);
   if (upload) await pool.query('UPDATE cheer_squads SET logo_data=$2, logo_mime=$3, logo_url=NULL WHERE id=$1', [sid, upload.data, upload.mime]);
 }
-/**
- * Admin JSON body -> extras. Lockers per game. Until the phase-2 Admin slot editor ships, the old per-game cheer
- * fields still work: `cheer` sets (or, empty, removes) the squad of the game's TIME SLOT, shared by every court in
- * that hour; cheer logo fields update that squad's logo. The games.cheer* columns themselves are never written.
- */
 async function gameExtrasFromBody(id: number, b: any) {
   const extra: Record<string, any> = {};
   if ('swap_colors' in b) extra.swap_colors = !!b.swap_colors;
@@ -952,7 +1082,6 @@ async function gameExtrasFromBody(id: number, b: any) {
   const name = hasCheer ? ('cheer' in b ? cheerName(b.cheer) : cheerName(b.home_cheer) || cheerName(b.away_cheer)) : undefined;
   if (name === null) { await pool.query('DELETE FROM cheer_slots WHERE date=$1 AND slot_start=$2', [slot.date, slot.start]); return; }
   const sid = name ? await squadId(pool, name) : (await pool.query('SELECT squad_id FROM cheer_slots WHERE date=$1 AND slot_start=$2', [slot.date, slot.start])).rows[0]?.squad_id;
-  // logo first, then the slot, so a concurrent snapshot never shows the new squad without its logo
   if (sid && (logo || logoUrl !== undefined || b.remove_cheer_logo)) await setSquadLogo(sid, logo ? undefined : logoUrl, logo, !!b.remove_cheer_logo);
   if (name && sid) await setSlotSquad(pool, slot.date, slot.start, sid);
 }
@@ -965,7 +1094,7 @@ async function gradeCheck(homeId: number, awayId: number, stated: string | null,
   return gradeMismatch(h, a, stated) || genderMismatch(h, a, statedGender);
 }
 
-/** All schedule warnings (team twice in a weekend, cheer rules, split-court hours), computed in league time. */
+/** All schedule warnings (team twice in a weekend, cheer rules, split-court hours), computed in league time. Excludes cancelled games. */
 async function loadWarnings() {
   const { rows } = await pool.query(`SELECT g.id, to_char(g.scheduled_at AT TIME ZONE $1, 'YYYY-MM-DD') AS date,
       (EXTRACT(HOUR FROM g.scheduled_at AT TIME ZONE $1) * 60 + EXTRACT(MINUTE FROM g.scheduled_at AT TIME ZONE $1))::int AS start_min,
@@ -973,12 +1102,12 @@ async function loadWarnings() {
       concat_ws(' ', COALESCE(h.grade, a.grade), CASE WHEN COALESCE(h.grade, a.grade) = 'Kindergarten' THEN NULL ELSE COALESCE(h.gender, a.gender) END) AS label,
       g.home_team_id, g.away_team_id, h.name AS home, a.name AS away, cq.name AS cheer
     FROM games g JOIN teams h ON h.id=g.home_team_id JOIN teams a ON a.id=g.away_team_id LEFT JOIN courts c ON c.id=g.court_id
-    ${CHEER_JOIN}`, [LEAGUE_TZ, GAME_MINUTES]);
+    ${CHEER_JOIN}
+    WHERE g.status <> 'cancelled'`, [LEAGUE_TZ, GAME_MINUTES]);
   const games = rows.map((r): WarnGame => ({ id: r.id, date: r.date, startMin: r.start_min, durMin: r.dur, court: r.court, grade: r.grade, label: r.label || null,
     homeId: r.home_team_id, awayId: r.away_team_id, home: r.home, away: r.away, hasCheer: !!r.cheer, cheer: r.cheer }));
   const slots = (await pool.query(`SELECT to_char(s.date, 'YYYY-MM-DD') AS date, to_char(s.slot_start, 'HH24:MI') AS start, q.name AS squad
     FROM cheer_slots s JOIN cheer_squads q ON q.id = s.squad_id ORDER BY s.date, s.slot_start`)).rows;
-  // Per-game warnings first (by game id), then the slot-level ones (gameId null).
   return [...scheduleWarnings(games), ...cheerSlotWarnings(slots, games, await legacyCheerConflicts())];
 }
 const warningsFor = async (id: number) => (await loadWarnings()).filter((w) => w.gameId != null && w.gameId === id).map((w) => w.message);
@@ -986,14 +1115,6 @@ const warningsFor = async (id: number) => (await loadWarnings()).filter((w) => w
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const ampm12 = (hm: string) => { const [h, m] = hm.split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
 const dayLabel = (date: string, hm: string) => `${DOW[new Date(`${date}T12:00:00Z`).getUTCDay()]} ${date.slice(5).replace('-', '/')} ${ampm12(hm)}`;
-/**
- * Admin reschedule (docs/plans/reschedule-games.md, approved): new league-local date and/or tip-off time only. Court and
- * lockers never change. Fri/Sat only; scheduled games only; shared floor + same court + team + natural-key checks;
- * cheer comes from the new hour's slot. One transaction with the game row locked; dryRun rolls back (writes nothing).
- * Errors -> 409 { errors[], preview }. time is optional (defaults to the current tip-off).
- */
-/** Parse an admin timestamp; a bad one (2026-02-30T10:00) is a 400, not a 500. */
-/** League-local date + HH:MM of a timestamp (for gameTimeErrors). */
 async function leagueLocal(ts: Date): Promise<{ d: string; t: string }> {
   return (await pool.query(`SELECT to_char($1::timestamptz AT TIME ZONE $2, 'YYYY-MM-DD') AS d, to_char($1::timestamptz AT TIME ZONE $2, 'HH24:MI') AS t`, [ts, LEAGUE_TZ])).rows[0];
 }
@@ -1005,13 +1126,13 @@ async function tsOf(v: unknown): Promise<Date> {
   catch { throw new HttpError(400, `scheduled_at ${sv}: not a valid date/time`); }
 }
 /** Audit a plain edit of time/court/length (game_changes kind 'edit', or 'reschedule' when the time moved). */
-async function logGameEdit(id: number, before: any, after: any, kind: 'edit' | 'reschedule') {
+async function logGameEdit(id: number, before: any, after: any, kind: 'edit' | 'reschedule', q: Qy = pool) {
   const loc = async (x: any) => {
-    const r = (await pool.query(`SELECT to_char($1::timestamptz AT TIME ZONE $2, 'YYYY-MM-DD') AS date, to_char($1::timestamptz AT TIME ZONE $2, 'HH24:MI') AS time,
+    const r = (await q.query(`SELECT to_char($1::timestamptz AT TIME ZONE $2, 'YYYY-MM-DD') AS date, to_char($1::timestamptz AT TIME ZONE $2, 'HH24:MI') AS time,
       (SELECT name FROM courts WHERE id=$3) AS court`, [x.scheduled_at ?? null, LEAGUE_TZ, x.court_id ?? null])).rows[0];
     return { ...r, duration_min: x.duration_min ?? null };
   };
-  await pool.query(`INSERT INTO game_changes(game_id, actor, kind, before, after, reason) VALUES ($1, 'admin', $2, $3, $4, NULL)`,
+  await q.query(`INSERT INTO game_changes(game_id, actor, kind, before, after, reason) VALUES ($1, 'admin', $2, $3, $4, NULL)`,
     [id, kind, JSON.stringify(await loc(before)), JSON.stringify(await loc(after))]);
 }
 async function rescheduleGame(id: number, b: any) {
@@ -1022,7 +1143,7 @@ async function rescheduleGame(id: number, b: any) {
     const g = (await client.query(`SELECT g.*, to_char(g.scheduled_at AT TIME ZONE $2, 'YYYY-MM-DD') AS d, to_char(g.scheduled_at AT TIME ZONE $2, 'HH24:MI') AS t,
       c.name AS court_name FROM games g LEFT JOIN courts c ON c.id = g.court_id WHERE g.id=$1 FOR UPDATE OF g`, [id, LEAGUE_TZ])).rows[0];
     if (!g) throw new HttpError(404, 'game not found');
-    if (g.status !== 'scheduled') throw new HttpError(409, g.status === 'active' ? 'This game is live: only scheduled games can be rescheduled (end or reset it first).' : 'This game is final: only scheduled games can be rescheduled.');
+    if (g.status !== 'scheduled') throw new HttpError(409, g.status === 'active' ? 'This game is live: only scheduled games can be rescheduled (end or reset it first).' : g.status === 'cancelled' ? 'This game is cancelled: restore it before rescheduling.' : 'This game is final: only scheduled games can be rescheduled.');
     const time = String(b?.time ?? '').trim() || g.t;
     if (!isIsoDate(date)) throw new HttpError(400, 'date must be a real calendar date, YYYY-MM-DD');
     if (!time || !/^([01]?\d|2[0-3]):[0-5]\d$/.test(time)) throw new HttpError(400, 'time must be HH:MM (24h, league time)');
@@ -1034,7 +1155,7 @@ async function rescheduleGame(id: number, b: any) {
     const errors: string[] = [];
     errors.push(...gameTimeErrors(date, hm)); // Fri/Sat + tip-off window (GAME_TIP_WINDOW)
     if (g.scheduled_at && new Date(g.scheduled_at).getTime() === ts.getTime()) errors.push('The game is already at that date and time.');
-    const floor = await floorConflict(g.court_id, ts, g.duration_min, id);
+    const floor = await floorConflict(g.court_id, ts, g.duration_min, id, false, client);
     if (floor) errors.push(floor);
     errors.push(...await slotConflicts(client, g.court_id, ts, g.duration_min, id, [g.home_team_id, g.away_team_id]));
     const dup = (await client.query(`SELECT id FROM games WHERE id<>$1 AND court_id IS NOT DISTINCT FROM $2 AND scheduled_at=$3 AND home_team_id=$4 AND away_team_id=$5`, [id, g.court_id, ts, g.home_team_id, g.away_team_id])).rows[0];
@@ -1054,31 +1175,43 @@ async function rescheduleGame(id: number, b: any) {
 }
 
 /**
- * Lobby TV feed for one league-local day (role=schedule WebSocket + /api/public/schedule): every game with court,
- * time, state, teams (home first; locker + coach), live score/period/clock for active games, and the day's cheer slots.
+ * Lobby TV feed for one league-local day (role=schedule WebSocket + /api/public/schedule).
+ * Single query for games + formatted league times (eliminates N+1 queries). Includes cancelled games with cancelReason.
  */
 async function scheduleSnapshot(date: string) {
-  const { rows } = await pool.query(`${GAME_SELECT}
+  const { rows } = await pool.query(`SELECT g.*, c.slug AS court_slug, c.name AS court_name,
+      to_char(g.scheduled_at AT TIME ZONE $1, 'HH24:MI') AS hm,
+      to_char(g.scheduled_at AT TIME ZONE $1, 'YYYY-MM-DD') AS cd,
+      to_char(g.moved_from AT TIME ZONE $1, 'YYYY-MM-DD') AS md,
+      to_char(g.moved_from AT TIME ZONE $1, 'HH24:MI') AS mt,
+      h.grade AS home_grade, a.grade AS away_grade, h.gender AS home_gender, a.gender AS away_gender,
+      h.name AS home_name, h.short_name AS home_short,
+      h.logo_url AS home_logo_url, (h.logo_data IS NOT NULL) AS home_has_logo,
+      a.name AS away_name, a.short_name AS away_short,
+      a.logo_url AS away_logo_url, (a.logo_data IS NOT NULL) AS away_has_logo,
+      h.coach AS home_coach, a.coach AS away_coach,
+      cs.id AS cheer_slot_id, to_char(cs.date, 'YYYY-MM-DD') AS cheer_slot_date, to_char(cs.slot_start, 'HH24:MI') AS cheer_slot_start, cs.locker AS cheer_locker,
+      cq.id AS cheer_squad_id, cq.name AS cheer_squad, cq.coach AS cheer_coach, cq.logo_url AS cheer_squad_logo_url, (cq.logo_data IS NOT NULL) AS cheer_squad_has_logo
+    FROM games g JOIN teams h ON h.id=g.home_team_id JOIN teams a ON a.id=g.away_team_id
+    LEFT JOIN courts c ON c.id=g.court_id
+    ${CHEER_JOIN}
     WHERE (g.scheduled_at AT TIME ZONE $1)::date = $2::date ORDER BY g.scheduled_at, c.id, g.id`, [LEAGUE_TZ, date]);
   const games = [];
   for (const raw of rows) {
     const r = normalizeRow(raw), theme = publicTheme(r.theme);
     const live = r.status === 'active' ? await gameViewNorm(r.id) : null;
-    const t = await pool.query(`SELECT to_char($1::timestamptz AT TIME ZONE $2, 'HH24:MI') AS hm, to_char($1::timestamptz AT TIME ZONE $2, 'YYYY-MM-DD') AS cd, to_char($3::timestamptz AT TIME ZONE $2, 'YYYY-MM-DD') AS md,
-      to_char($3::timestamptz AT TIME ZONE $2, 'HH24:MI') AS mt`, [r.scheduled_at, LEAGUE_TZ, r.moved_from ?? null]);
-    // Rescheduled: "Moved from Sat 11:00 AM" on the lobby until the game is final (never on court TVs/overlay/scorekeeper).
-    const mv = t.rows[0].md && r.status !== 'complete' && +new Date(r.moved_from) !== +new Date(r.scheduled_at)
-      ? { movedFrom: { date: t.rows[0].md, day: DOW[new Date(`${t.rows[0].md}T12:00:00Z`).getUTCDay()], time: t.rows[0].mt, sameDay: t.rows[0].md === t.rows[0].cd } } : {};
+    const mv = r.md && r.status !== 'complete' && r.status !== 'cancelled' && +new Date(r.moved_from) !== +new Date(r.scheduled_at)
+      ? { movedFrom: { date: r.md, day: DOW[new Date(`${r.md}T12:00:00Z`).getUTCDay()], time: r.mt, sameDay: r.md === r.cd } } : {};
     const s = live?.state;
     games.push({
-      id: r.id, court: r.court_slug, time: t.rows[0].hm, dur: r.duration_min ?? GAME_MINUTES, status: r.status,
+      id: r.id, court: r.court_slug, time: r.hm, dur: r.duration_min ?? GAME_MINUTES, status: r.status,
+      ...(r.status === 'cancelled' ? { cancelReason: r.cancel_reason || null } : {}),
       hideScore: isScoreHiddenGrade(r.home_grade || r.away_grade), ...mv,
       home: { ...teamView(r, 'home_team', theme, 'home'), score: s ? s.home.score : r.final_home },
       away: { ...teamView(r, 'away_team', theme, 'away'), score: s ? s.away.score : r.final_away },
       ...(s ? { period: s.period, periods: s.rules.periods, clock: s.clock } : {}),
     });
   }
-  // The day's cheer slots (one squad per hour; the slot has no court). The lobby shows one unlabeled cheer row.
   const cheerSlots = (await pool.query(`SELECT s.id, to_char(s.slot_start, 'HH24:MI') AS start, s.locker, q.id AS squad_id, q.name, q.coach, q.logo_url, (q.logo_data IS NOT NULL) AS has_logo
     FROM cheer_slots s JOIN cheer_squads q ON q.id = s.squad_id WHERE s.date = $1::date ORDER BY s.slot_start`, [date])).rows
     .map((x) => ({ id: x.id, start: x.start, squadId: x.squad_id, name: x.name, coach: x.coach || null, locker: cheerLocker(x.locker), logo: x.has_logo ? `/logos/squad/${x.squad_id}` : x.logo_url || null }));
@@ -1095,6 +1228,7 @@ async function activateGame(gameId: number, courtSlug: string | null, actor: str
   if (!g) throw new HttpError(404, 'game not found');
   if (!g.court_id) throw new HttpError(400, 'assign the game to a court first');
   if (courtSlug && g.slug !== courtSlug) throw new HttpError(400, `That game is on ${g.court}, not this court.`);
+  if (g.status === 'cancelled') throw new HttpError(409, 'That game is cancelled. An admin must restore it first.');
   if (g.status === 'complete' && !reopen) throw new HttpError(409, 'That game is complete. An admin can reopen it.');
   if (g.status !== 'active') {
     const live = (await pool.query(`SELECT c.name AS court, me.name AS me, h.name AS home, a.name AS away
@@ -1111,7 +1245,7 @@ async function activateGame(gameId: number, courtSlug: string | null, actor: str
   try {
     if (reopen) await mutate(gameId, actor, null, (h) => dispatch(h, { type: 'REOPEN' }, Date.now()), { type: 'REOPEN' });
     else {
-      const fc = await gameIsFullCourt(gameId); // court/grade may have changed since the runtime was loaded
+      const fc = await gameIsFullCourt(gameId);
       await mutate(gameId, actor, null, (h) => dispatch(fc ? { ...h, present: withFullCourtTimeouts(h.present) } : h, { type: 'START_GAME' }, Date.now()), { type: 'START_GAME' });
     }
   } catch (e: any) {
@@ -1130,7 +1264,7 @@ function baseUrl(req: http.IncomingMessage) {
   return `${proto}://${req.headers.host || 'localhost:3000'}`;
 }
 async function courtQr(c: any, req: http.IncomingMessage) {
-  const exp = weekEnd(Date.now(), process.env.TZ || 'America/Chicago');
+  const exp = weekEnd(Date.now(), LEAGUE_TZ);
   const token = makeQrToken(SESSION_SECRET, c.slug, exp, c.qr_version);
   const url = `${baseUrl(req)}/score/${encodeURIComponent(c.slug)}?t=${encodeURIComponent(token)}`;
   const svg = await QRCode.toString(url, { type: 'svg', errorCorrectionLevel: 'M', margin: 2 });
@@ -1427,7 +1561,7 @@ async function importCheerSlots(text: string): Promise<ImportResult> {
     const line = i + 2;
     try {
       const date = (r.date || '').trim(), time = (r.time || '').trim();
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date + 'T00:00:00Z'))) throw new HttpError(400, `date "${r.date}" must be YYYY-MM-DD`);
+      if (!isIsoDate(date)) throw new HttpError(400, `date "${r.date}" must be a real calendar date YYYY-MM-DD`);
       let start: string; try { start = hourSlot(time); } catch (e: any) { throw new HttpError(400, e.message); }
       if (!/:00$/.test(time)) out.warnings!.push(`row ${line}: time ${time} is in the ${start} slot (slots are whole hours)`);
       const key = `${date}|${start}`;
@@ -1471,7 +1605,7 @@ async function upsertSquad(b: any, id?: number): Promise<number> {
 /** Admin cheer slot body: date, time (any HH:MM in the hour), squad_id (or squad name), locker. */
 async function slotValues(b: any) {
   const date = String(b.date || '').trim();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new HttpError(400, 'date must be YYYY-MM-DD');
+  if (!isIsoDate(date)) throw new HttpError(400, 'date must be a real calendar date YYYY-MM-DD');
   let start: string; try { start = hourSlot(String(b.time ?? b.slot_start ?? '')); } catch (e: any) { throw new HttpError(400, e.message); }
   let sid = b.squad_id ? Number(b.squad_id) : null;
   if (!sid && b.squad) sid = (await pool.query('SELECT id FROM cheer_squads WHERE lower(name)=lower($1)', [String(b.squad).trim()])).rows[0]?.id ?? null;
@@ -1481,10 +1615,26 @@ async function slotValues(b: any) {
 const SLOT_SELECT = `SELECT s.id, to_char(s.date, 'YYYY-MM-DD') AS date, to_char(s.slot_start, 'HH24:MI') AS time, s.squad_id, q.name AS squad, q.coach, s.locker
   FROM cheer_slots s JOIN cheer_squads q ON q.id = s.squad_id`;
 
+function courtPresence(slug: string) {
+  let displays = 0, controllers = 0;
+  for (const c of clients) {
+    if (c.court !== slug) continue;
+    if (c.role === 'tv' || c.role === 'overlay') displays++;
+    else if (c.role === 'score' && c.authed) controllers++;
+  }
+  return { displays, controllers };
+}
+
 async function api(req: http.IncomingMessage, res: http.ServerResponse, u: URL): Promise<void> {
   const p = u.pathname, m = req.method || 'GET';
   const seg = p.split('/').filter(Boolean); // ['api', ...]
-  if (p === '/api/health') { await pool.query('SELECT 1'); return json(res, 200, { ok: true, serverNow: Date.now() }); }
+  if (p === '/api/health') {
+    const dbTz = (await pool.query("SELECT current_setting('TimeZone') AS tz")).rows[0]?.tz ?? null;
+    return json(res, 200, {
+      ok: true, version: '1.1.1', serverNow: Date.now(), tz: LEAGUE_TZ, dbTz, tzMatch: dbTz === LEAGUE_TZ,
+      wsClients: clients.size, dbPool: { total: pool.totalCount, idle: pool.idleCount, waiting: pool.waitingCount },
+    });
+  }
   if (p === '/api/login' && m === 'POST') {
     const key = `login:${clientIp(req)}`;
     const wait = loginLimiter.retryAfter(key);
@@ -1492,14 +1642,19 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, u: URL):
     const b = await readJson(req);
     if (!ADMIN_PASSWORD || !safeEq(String(b.password || ''), ADMIN_PASSWORD)) {
       const locked = loginLimiter.fail(key);
+      console.warn(`[${new Date().toISOString()}] [auth] failed admin login from ${clientIp(req)}${locked ? ` (locked ${Math.ceil(locked / 1000)}s)` : ''}`);
       if (locked) return json(res, 429, { error: `Too many failed logins. Try again in ${Math.ceil(locked / 1000)} s.`, retryAfter: Math.ceil(locked / 1000) }, { 'retry-after': String(Math.ceil(locked / 1000)) });
       return json(res, 401, { error: 'wrong password' });
     }
     loginLimiter.succeed(key);
     const t = makeToken();
-    return json(res, 200, { token: t }, { 'set-cookie': `sb_admin=${t}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200` });
+    const secFlag = isHttpsReq(req) ? '; Secure' : '';
+    return json(res, 200, { token: t }, { 'set-cookie': `sb_admin=${t}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200${secFlag}` });
   }
-  if (p === '/api/logout') return json(res, 200, { ok: true }, { 'set-cookie': 'sb_admin=; Path=/; Max-Age=0' });
+  if (p === '/api/logout') {
+    const secFlag = isHttpsReq(req) ? '; Secure' : '';
+    return json(res, 200, { ok: true }, { 'set-cookie': `sb_admin=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${secFlag}` });
+  }
   if (p === '/api/public/season' && m === 'GET') return json(res, 200, { ...season });
   if (p === '/api/public/courts') {
     const { rows } = await pool.query('SELECT slug, name, location, current_game_id FROM courts ORDER BY id');
@@ -1512,7 +1667,10 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, u: URL):
   // Lobby idle screen + demo mode (read-only): the game days from today on (league time) with the first tip-off.
   if (p === '/api/public/game-days') {
     const today = localDate(Date.now());
-    const { rows } = await pool.query(`SELECT to_char((scheduled_at AT TIME ZONE $1)::date, 'YYYY-MM-DD') AS date, to_char(min(scheduled_at AT TIME ZONE $1), 'HH24:MI') AS first, count(*)::int AS games
+    const { rows } = await pool.query(`SELECT to_char((scheduled_at AT TIME ZONE $1)::date, 'YYYY-MM-DD') AS date,
+        to_char(min(scheduled_at AT TIME ZONE $1), 'HH24:MI') AS first,
+        count(*)::int AS games,
+        count(*) FILTER (WHERE status = 'cancelled')::int AS cancelled
       FROM games WHERE scheduled_at IS NOT NULL AND (scheduled_at AT TIME ZONE $1)::date >= $2::date GROUP BY 1 ORDER BY 1 LIMIT 60`, [LEAGUE_TZ, today]);
     return json(res, 200, { today, days: rows });
   }
@@ -1522,22 +1680,25 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, u: URL):
     const date = scheduleQueryGiven(q) ? resolveScheduleDay(q, now) : await defaultScheduleDay(pool, now);
     return json(res, 200, publicView(await scheduleSnapshot(date)));
   }
-  // Mon–Thu practice displays: the fixed weekly schedule + league-local "now" (day of week 0–6, HH:MM).
-  // display is the next day that has practice slots of either kind (the screen then picks its own kind).
+  // Mon–Thu practice displays: the fixed weekly schedule + league-local "now" + single-night blackouts.
   if (p === '/api/public/practice') {
     const now = (await pool.query(`SELECT extract(isodow FROM $2::timestamptz AT TIME ZONE $1)::int % 7 AS dow, to_char($2::timestamptz AT TIME ZONE $1, 'HH24:MI') AS hm, to_char($2::timestamptz AT TIME ZONE $1, 'YYYY-MM-DD') AS date`, [LEAGUE_TZ, new Date()])).rows[0];
-    const sched = await loadPractice(pool), range = await loadPracticeRange(pool);
+    const [sched, range, blackouts] = await Promise.all([loadPractice(pool), loadPracticeRange(pool), loadPracticeBlackouts(pool)]);
     const display = practiceDisplayOf({ ...sched, range }, null, now.date, Number(now.dow));
-    return json(res, 200, { serverNow: Date.now(), now: { dow: Number(now.dow), hm: now.hm, date: now.date }, display, range, days: sched.days,
+    return json(res, 200, { serverNow: Date.now(), now: { dow: Number(now.dow), hm: now.hm, date: now.date }, display, range, blackouts, days: sched.days,
       basketball: sched.basketball.map(({ teamId, ...x }) => x), cheer: sched.cheer.map(({ squadId, slotId, ...x }) => x) });
   }
   // ---- everything below needs the admin session
   if (!validToken(tokenFrom(req))) return json(res, 401, { error: 'admin login required' });
-  if (p === '/api/me') return json(res, 200, { role: 'admin', tz: process.env.TZ || 'UTC' });
+  if (p === '/api/me') return json(res, 200, { role: 'admin', tz: LEAGUE_TZ });
   if (p === '/api/practice' && m === 'GET') {
-    const teams = (await pool.query(`SELECT id, name, grade, gender, coach FROM teams ORDER BY grade_order NULLS LAST, grade, gender, lower(name)`)).rows;
-    const squads = (await pool.query(`SELECT id, name, coach FROM cheer_squads ORDER BY lower(name)`)).rows;
-    return json(res, 200, { ...(await loadPractice(pool)), teams, squads });
+    const [sched, teams, squads, blackouts] = await Promise.all([
+      loadPractice(pool),
+      pool.query(`SELECT id, name, grade, gender, coach FROM teams ORDER BY grade_order NULLS LAST, grade, gender, lower(name)`).then((r) => r.rows),
+      pool.query(`SELECT id, name, coach FROM cheer_squads ORDER BY lower(name)`).then((r) => r.rows),
+      loadPracticeBlackouts(pool),
+    ]);
+    return json(res, 200, { ...sched, blackouts, teams, squads });
   }
   if (p === '/api/practice' && m === 'PUT') {
     const body = await readJson(req).catch(() => null);
@@ -1558,12 +1719,41 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, u: URL):
     catch (e: any) { await client.query('ROLLBACK'); if (e.code === '23503') return json(res, 400, { error: 'unknown team or cheer squad', errors: ['unknown team or cheer squad (reload the page; it may have been deleted)'] }); throw e; }
     finally { client.release(); }
     await reloadPracticeAndRefresh();
-    return json(res, 200, { ok: true, ...(await loadPractice(pool)) });
+    return json(res, 200, { ok: true, ...(await loadPractice(pool)), blackouts: await loadPracticeBlackouts(pool) });
+  }
+  if (p === '/api/practice/blackouts' && m === 'GET') {
+    return json(res, 200, { blackouts: await loadPracticeBlackouts(pool) });
+  }
+  if (p === '/api/practice/blackouts' && m === 'POST') {
+    const b = await readJson(req);
+    const date = String(b?.date || '').trim();
+    if (!isIsoDate(date)) throw new HttpError(400, 'date must be a real calendar date YYYY-MM-DD');
+    const reason = b?.reason ? String(b.reason).trim().slice(0, 120) : null;
+    await setPracticeBlackout(pool, date, reason);
+    await reloadPracticeAndRefresh();
+    return json(res, 200, { ok: true, date, reason, blackouts: await loadPracticeBlackouts(pool) });
+  }
+  if (seg[1] === 'practice' && seg[2] === 'blackouts' && seg[3] && m === 'DELETE') {
+    const date = decodeURIComponent(seg[3]).trim();
+    if (!isIsoDate(date)) throw new HttpError(400, 'date must be a real calendar date YYYY-MM-DD');
+    await deletePracticeBlackout(pool, date);
+    await reloadPracticeAndRefresh();
+    return json(res, 200, { ok: true, date, blackouts: await loadPracticeBlackouts(pool) });
   }
   if (p === '/api/practice/clock' && m === 'GET') {
     const serverNow = Date.now();
-    const practice = await currentPracticeView(serverNow);
-    return json(res, 200, { practice, serverNow });
+    const [practice, tvs, blackouts] = await Promise.all([currentPracticeView(serverNow), practiceTvCount(), loadPracticeBlackouts(pool)]);
+    const today = localDate(serverNow);
+    const blackout = blackouts.find((b) => b.date === today) || null;
+    return json(res, 200, { practice, tvs, blackout, serverNow });
+  }
+  if (p === '/api/practice/clock/buzzer' && m === 'POST') {
+    const b = await readJson(req).catch(() => ({} as any));
+    const ms = Number(b?.durationMs) === PRACTICE_BUZZ_MS ? PRACTICE_BUZZ_MS : 3000;
+    const slugs = await practiceCourtsWithoutActiveGame();
+    let tvs = 0;
+    for (const slug of slugs) tvs += broadcastBuzzer(slug, 'manual', ms);
+    return json(res, 200, { ok: true, tvs, durationMs: ms });
   }
   if (m === 'POST' && (p === '/api/practice/clock/pause' || p === '/api/practice/clock/resume' || p === '/api/practice/clock/restart')) {
     const action = p.slice('/api/practice/clock/'.length) as 'pause' | 'resume' | 'restart';
@@ -1594,16 +1784,22 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, u: URL):
     // Team colors are ignored (season colors only); say so instead of erroring.
     const colorNote = (b: any) => (b && (b.primary_color != null || b.secondary_color != null) ? { warnings: ['primary_color/secondary_color ignored: every team uses the season colors.'] } : {});
     if (m === 'POST') { const b = await readJson(req); return json(res, 201, { id: await upsertTeam(b), ...colorNote(b) }); }
-    if (m === 'PUT' && id) { const b = await readJson(req); await upsertTeam(b, id); await refreshAllCourts(); return json(res, 200, { id, ...colorNote(b) }); }
+    if (m === 'PUT' && id) { const b = await readJson(req); await upsertTeam(b, id); practiceCache = null; await refreshAllCourts(); return json(res, 200, { id, ...colorNote(b) }); }
     if (m === 'DELETE' && id) {
       const t = (await pool.query('SELECT name, (SELECT count(*)::int FROM games WHERE home_team_id=$1 OR away_team_id=$1) AS n FROM teams WHERE id=$1', [id])).rows[0];
       if (!t) return json(res, 404, { error: 'team not found' });
       if (t.n > 0) return json(res, 409, { error: `"${t.name}" is in ${t.n} game${t.n === 1 ? '' : 's'}. Delete or change those games first, then delete the team.` });
-      await pool.query('DELETE FROM teams WHERE id=$1', [id]); return json(res, 200, { ok: true });
+      await pool.query('DELETE FROM teams WHERE id=$1', [id]); practiceCache = null; return json(res, 200, { ok: true });
     }
   }
   if (seg[1] === 'courts') {
     const id = seg[2] ? Number(seg[2]) : undefined;
+    if (id && seg[3] === 'buzzer' && m === 'POST') {
+      const c = (await pool.query('SELECT slug FROM courts WHERE id=$1', [id])).rows[0];
+      if (!c) throw new HttpError(404, 'court not found');
+      const tvs = broadcastBuzzer(c.slug, 'manual', 3000);
+      return json(res, 200, { ok: true, court: c.slug, tvs });
+    }
     // Weekly scorekeeper QR codes (print view in Admin > Courts)
     if (id && seg[3] === 'qr') {
       if (m === 'POST' && (seg[4] === 'regenerate' || seg[4] === 'revoke')) await pool.query('UPDATE courts SET qr_version = qr_version + 1 WHERE id=$1', [id]);
@@ -1613,12 +1809,12 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, u: URL):
         for (const cl of clients) if (cl.court === c.slug && cl.role === 'score' && cl.authed && cl.qrVer != null && cl.qrVer !== c.qr_version) {
           cl.authed = false; cl.qrVer = null; send(cl, { type: 'auth', ok: false, needPin: true, sessionRevoked: true, error: REVOKED_MSG });
         }
-        void broadcastCourt(c.slug);
+        void broadcastCourt(c.slug, undefined, false).catch((e) => console.error('[qr] broadcast error:', e?.message ?? e));
       }
       if (seg[4] === 'revoke') return json(res, 200, { ok: true, version: c.qr_version });
       return json(res, 200, await courtQr(c, req));
     }
-    if (m === 'GET') return json(res, 200, (await pool.query('SELECT * FROM courts ORDER BY id')).rows.map((c) => ({ ...c, has_pin: COURT_PINS.has(c.slug) })));
+    if (m === 'GET') return json(res, 200, (await pool.query('SELECT * FROM courts ORDER BY id')).rows.map((c) => ({ ...c, has_pin: COURT_PINS.has(c.slug), presence: courtPresence(c.slug) })));
     if (m === 'POST') {
       const b = await readJson(req);
       const name = String(b.name || '').trim(); if (!name) throw new Error('name required');
@@ -1644,19 +1840,80 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, u: URL):
       const cheerSecondary = color(b.cheerSecondary, season.cheerSecondary, 'cheerSecondary');
       if (!cheerPrimary || !cheerSecondary) throw new HttpError(400, `cheerPrimary and cheerSecondary are required; ${COLOR_HELP}`);
       const name = String(b.name ?? season.name).trim().slice(0, 40) || season.name;
-      for (const [k, v] of [['season_name', name], ['season_dark', dark], ['season_light', light], ['season_cheer_primary', cheerPrimary], ['season_cheer_secondary', cheerSecondary]]) await pool.query('INSERT INTO settings(key, value) VALUES ($1,$2) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value', [k, v]);
+      const festive = 'festive' in b ? String(!!b.festive) : String(season.festive);
+      for (const [k, v] of [['season_name', name], ['season_dark', dark], ['season_light', light], ['season_cheer_primary', cheerPrimary], ['season_cheer_secondary', cheerSecondary], ['festive_look', festive]]) {
+        await pool.query('INSERT INTO settings(key, value) VALUES ($1,$2) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value', [k, v]);
+      }
       await loadSeason(); await refreshAllCourts(); broadcastSeason(); scheduleChanged();
       return json(res, 200, season);
     }
   }
   if (seg[1] === 'games') {
+    if (m === 'POST' && seg[2] === 'cancel-day') {
+      const b = await readJson(req);
+      const date = String(b?.date || '').trim();
+      if (!isIsoDate(date)) throw new HttpError(400, 'date must be a real calendar date YYYY-MM-DD');
+      const reason = b?.reason ? String(b.reason).trim().slice(0, 120) : null;
+      const force = !!b?.force;
+      const client = await pool.connect();
+      let count = 0;
+      try {
+        await client.query('BEGIN');
+        const { rows } = await client.query(`SELECT g.id, g.status, g.court_id, c.name AS court, to_char(g.scheduled_at AT TIME ZONE $2, 'HH24:MI') AS hm
+          FROM games g LEFT JOIN courts c ON c.id = g.court_id
+          WHERE g.scheduled_at IS NOT NULL AND (g.scheduled_at AT TIME ZONE $2)::date = $1::date FOR UPDATE OF g`, [date, LEAGUE_TZ]);
+        const live = rows.filter((r) => r.status === 'active');
+        if (live.length && !force) throw new HttpError(409, `${live.length} game(s) are currently active on ${date}. Complete them first or confirm to cancel anyway.`);
+        const targets = rows.filter((r) => r.status === 'scheduled' || (force && r.status === 'active'));
+        for (const g of targets) {
+          if (g.status === 'active') {
+            const rt = runtimes.get(g.id); if (rt?.timer) clearTimeout(rt.timer); runtimes.delete(g.id);
+            await client.query('UPDATE courts SET current_game_id=NULL WHERE current_game_id=$1', [g.id]);
+          }
+          await client.query(`UPDATE games SET status='cancelled', cancelled_at=now(), cancel_reason=$2, updated_at=now() WHERE id=$1`, [g.id, reason]);
+          await client.query(`INSERT INTO game_changes(game_id, actor, kind, before, after, reason) VALUES ($1, 'admin', 'cancel', $2, $3, $4)`,
+            [g.id, JSON.stringify({ status: g.status, date, time: g.hm, court: g.court }), JSON.stringify({ status: 'cancelled', date, time: g.hm, court: g.court }), reason]);
+          count++;
+        }
+        await client.query('COMMIT');
+      } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+      await refreshAllCourts(); scheduleChanged();
+      return json(res, 200, { ok: true, date, count, cancelled: count });
+    }
+    if (m === 'POST' && seg[2] === 'restore-day') {
+      const b = await readJson(req);
+      const date = String(b?.date || '').trim();
+      if (!isIsoDate(date)) throw new HttpError(400, 'date must be a real calendar date YYYY-MM-DD');
+      const client = await pool.connect();
+      let count = 0;
+      try {
+        await client.query('BEGIN');
+        const { rows } = await client.query(`SELECT g.id, g.court_id, g.scheduled_at, g.duration_min, g.home_team_id, g.away_team_id, c.name AS court,
+            to_char(g.scheduled_at AT TIME ZONE $2, 'HH24:MI') AS hm
+          FROM games g LEFT JOIN courts c ON c.id = g.court_id
+          WHERE g.status = 'cancelled' AND g.scheduled_at IS NOT NULL AND (g.scheduled_at AT TIME ZONE $2)::date = $1::date FOR UPDATE OF g`, [date, LEAGUE_TZ]);
+        for (const g of rows) {
+          const clash = await floorConflict(g.court_id, g.scheduled_at, g.duration_min, g.id, false, client);
+          if (clash) throw new HttpError(409, `Can't restore game #${g.id}: ${clash}`);
+          const more = await slotConflicts(client, g.court_id, g.scheduled_at, g.duration_min, g.id, [g.home_team_id, g.away_team_id]);
+          if (more.length) throw new HttpError(409, `Can't restore game #${g.id}: ${more[0]}`);
+          await client.query(`UPDATE games SET status='scheduled', cancelled_at=NULL, cancel_reason=NULL, updated_at=now() WHERE id=$1`, [g.id]);
+          await client.query(`INSERT INTO game_changes(game_id, actor, kind, before, after, reason) VALUES ($1, 'admin', 'restore', $2, $3, NULL)`,
+            [g.id, JSON.stringify({ status: 'cancelled', date, time: g.hm, court: g.court }), JSON.stringify({ status: 'scheduled', date, time: g.hm, court: g.court })]);
+          count++;
+        }
+        await client.query('COMMIT');
+      } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+      await refreshAllCourts(); scheduleChanged();
+      return json(res, 200, { ok: true, date, count, restored: count });
+    }
     const id = seg[2] ? Number(seg[2]) : undefined;
     if (m === 'GET' && !id) {
       const { rows } = await pool.query(`SELECT g.id, g.court_id, c.name AS court, c.slug AS court_slug, h.grade AS home_grade, a.grade AS away_grade, g.scheduled_at, g.division, g.status, g.theme,
         g.home_team_id, h.name AS home, g.away_team_id, a.name AS away, COALESCE(h.grade, a.grade) AS grade, COALESCE(h.gender, a.gender) AS gender, concat_ws(' ', COALESCE(h.grade, a.grade), CASE WHEN COALESCE(h.grade, a.grade) = 'Kindergarten' THEN NULL ELSE COALESCE(h.gender, a.gender) END) AS label, LEAST(h.grade_order, a.grade_order) AS grade_order,
         COALESCE(g.final_home, (g.history->'present'->'home'->>'score')::int, 0) AS home_score,
         COALESCE(g.final_away, (g.history->'present'->'away'->>'score')::int, 0) AS away_score,
-        (c.current_game_id = g.id) AS on_court, g.moved_from, g.duration_min, g.swap_colors, g.home_locker, g.away_locker, h.coach AS home_coach, a.coach AS away_coach,
+        (c.current_game_id = g.id) AS on_court, g.moved_from, g.cancelled_at, g.cancel_reason, g.duration_min, g.swap_colors, g.home_locker, g.away_locker, h.coach AS home_coach, a.coach AS away_coach,
         cs.id AS cheer_slot_id, cs.locker AS cheer_locker, cq.id AS cheer_squad_id, cq.name AS cheer, cq.coach AS cheer_coach, cq.logo_url AS cheer_logo_url, (cq.logo_data IS NOT NULL) AS cheer_has_logo
         FROM games g JOIN teams h ON h.id=g.home_team_id JOIN teams a ON a.id=g.away_team_id LEFT JOIN courts c ON c.id=g.court_id
         ${CHEER_JOIN}
@@ -1665,6 +1922,15 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, u: URL):
       for (const r of rows) {
         r.warnings = warn.filter((w) => w.gameId === r.id).map((w) => w.message); r.theme = publicTheme(r.theme);
         r.full_court = isFullCourtGame({ courtSlug: r.court_slug, courtName: r.court, grades: [r.home_grade, r.away_grade], division: r.division }); // Release 1
+        r.hide_score = isScoreHiddenGrade(r.home_grade || r.away_grade);
+        if (r.status === 'active') {
+          const rt = await getRuntime(r.id).catch(() => null);
+          if (rt) {
+            const s = rt.history.present;
+            r.period = s.period; r.periods = s.rules.periods; r.clock = s.clock;
+            r.home_score = s.home.score; r.away_score = s.away.score;
+          }
+        }
         delete r.home_grade; delete r.away_grade;
       }
       return json(res, 200, rows);
@@ -1690,51 +1956,106 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, u: URL):
         if (/duplicate key/.test(e.message)) throw new HttpError(409, 'That game (same court, time and teams) is already scheduled.');
         throw e;
       }
-      // Validate cheer logos before anything else is written? decodeLogo throws HttpError(400/413) on bad input.
       try { await gameExtrasFromBody(r.rows[0].id, b); } catch (e) { await pool.query('DELETE FROM games WHERE id=$1', [r.rows[0].id]); throw e; }
       scheduleChanged();
       return json(res, 201, { id: r.rows[0].id, warnings: [...(themeHasColors(b.theme) ? [GAME_COLOR_NOTE] : []), ...await warningsFor(r.rows[0].id)] });
     }
     if (m === 'PUT' && id && seg.length === 3) {
       const b = await readJson(req);
-      if ('court_id' in b || 'scheduled_at' in b || 'duration_min' in b) { // edit time / court / length
-        const g = (await pool.query('SELECT court_id, scheduled_at, duration_min, home_team_id, away_team_id FROM games WHERE id=$1', [id])).rows[0];
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const g = (await client.query('SELECT court_id, scheduled_at, duration_min, home_team_id, away_team_id, status, theme FROM games WHERE id=$1 FOR UPDATE', [id])).rows[0];
         if (!g) throw new HttpError(404, 'game not found');
+        const nextHome = b.home_team_id ? Number(b.home_team_id) : g.home_team_id;
+        const nextAway = b.away_team_id ? Number(b.away_team_id) : g.away_team_id;
+        if (b.home_team_id || b.away_team_id) {
+          if (nextHome === nextAway) throw new HttpError(400, 'pick two different teams');
+          const gmis = await gradeCheck(nextHome, nextAway, null);
+          if (gmis) throw new HttpError(400, `Can't save: ${gmis}.`);
+        }
         const court = 'court_id' in b ? (b.court_id || null) : g.court_id;
         const ts = 'scheduled_at' in b ? (b.scheduled_at ? await tsOf(b.scheduled_at) : null) : g.scheduled_at;
-        // QA r17: a plain edit that changes the time follows the reschedule rules (Fri/Sat, game hours) and is audited.
+        const dur = 'duration_min' in b ? parseMinutes(b.duration_min) : g.duration_min;
         const moved = !!ts && +new Date(ts) !== +new Date(g.scheduled_at ?? 0);
+        const courtChanged = court !== g.court_id;
+        const teamsChanged = nextHome !== g.home_team_id || nextAway !== g.away_team_id;
+        if ((moved || courtChanged) && (g.status === 'active' || g.status === 'cancelled')) {
+          throw new HttpError(409, g.status === 'active' ? 'This game is live: end it first before changing its court or time.' : 'Restore this cancelled game first before changing its court or time.');
+        }
         if (moved) {
-          const lt = (await pool.query(`SELECT to_char($1::timestamptz AT TIME ZONE $2, 'YYYY-MM-DD') AS d, to_char($1::timestamptz AT TIME ZONE $2, 'HH24:MI') AS t`, [ts, LEAGUE_TZ])).rows[0];
+          const lt = (await client.query(`SELECT to_char($1::timestamptz AT TIME ZONE $2, 'YYYY-MM-DD') AS d, to_char($1::timestamptz AT TIME ZONE $2, 'HH24:MI') AS t`, [ts, LEAGUE_TZ])).rows[0];
           const errs = gameTimeErrors(lt.d, lt.t);
           if (errs.length) throw Object.assign(new HttpError(409, `Can't move: ${errs[0]}`), { extra: { errors: errs } });
         }
-        const dur = 'duration_min' in b ? parseMinutes(b.duration_min) : g.duration_min;
-        const clash = await floorConflict(court, ts, dur, id);
-        if (clash) throw new HttpError(409, `Can't move: ${clash}.`);
-        // Same court + team double-booking (reschedule plan): also enforced on the plain edit.
-        const teamsNow = [Number(b.home_team_id || g.home_team_id), Number(b.away_team_id || g.away_team_id)];
-        const more = await slotConflicts(pool, court, ts, dur, id, teamsNow);
-        if (more.length) throw new HttpError(409, `Can't move: ${more[0]}.`);
-        try { await pool.query(`UPDATE games SET court_id=$2, scheduled_at=$3, duration_min=$4${moved && g.scheduled_at ? ', moved_from=COALESCE(moved_from, scheduled_at)' : ''} WHERE id=$1`, [id, court, ts, dur]); }
-        catch (e: any) { if (/duplicate key/.test(e.message)) throw new HttpError(409, 'That game (same court, time and teams) is already scheduled.'); throw e; }
-        if (moved || court !== g.court_id) await logGameEdit(id, g, { court_id: court, scheduled_at: ts, duration_min: dur }, moved && g.scheduled_at ? 'reschedule' : 'edit');
-        await refreshAllCourts();
-      }
-      if ('theme' in b) await pool.query('UPDATE games SET theme=$2 WHERE id=$1', [id, sanitizeTheme(b.theme, (await pool.query('SELECT theme FROM games WHERE id=$1', [id])).rows[0]?.theme)]);
-      if ('division' in b) await pool.query('UPDATE games SET division=$2 WHERE id=$1', [id, normalizeDivision(b.division)]);
-      if (b.home_team_id && b.away_team_id) {
-        if (Number(b.home_team_id) === Number(b.away_team_id)) throw new HttpError(400, 'pick two different teams');
-        const gmis = await gradeCheck(b.home_team_id, b.away_team_id, null);
-        if (gmis) throw new HttpError(400, `Can't save: ${gmis}.`);
-        await pool.query('UPDATE games SET home_team_id=$2, away_team_id=$3 WHERE id=$1', [id, b.home_team_id, b.away_team_id]);
-      }
+        if ('court_id' in b || 'scheduled_at' in b || 'duration_min' in b || teamsChanged) {
+          const skipF = g.status === 'complete' || g.status === 'cancelled';
+          if (g.status !== 'cancelled') {
+            const clash = await floorConflict(court, ts, dur, id, skipF, client);
+            if (clash) throw new HttpError(409, `Can't move: ${clash}.`);
+            const more = await slotConflicts(client, court, ts, dur, id, [nextHome, nextAway], skipF);
+            if (more.length) throw new HttpError(409, `Can't move: ${more[0]}.`);
+          }
+          try {
+            await client.query(`UPDATE games SET court_id=$2, scheduled_at=$3, duration_min=$4, home_team_id=$5, away_team_id=$6${moved && g.scheduled_at ? ', moved_from=COALESCE(moved_from, scheduled_at)' : ''}, updated_at=now() WHERE id=$1`,
+              [id, court, ts, dur, nextHome, nextAway]);
+          } catch (e: any) { if (/duplicate key/.test(e.message)) throw new HttpError(409, 'That game (same court, time and teams) is already scheduled.'); throw e; }
+          if (moved || courtChanged) await logGameEdit(id, g, { court_id: court, scheduled_at: ts, duration_min: dur }, moved && g.scheduled_at ? 'reschedule' : 'edit', client);
+        }
+        if ('theme' in b) await client.query('UPDATE games SET theme=$2 WHERE id=$1', [id, sanitizeTheme(b.theme, g.theme)]);
+        if ('division' in b) await client.query('UPDATE games SET division=$2 WHERE id=$1', [id, normalizeDivision(b.division)]);
+        await client.query('COMMIT');
+      } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
       await gameExtrasFromBody(id, b);
-      // Every court, not just the one playing this game: TVs/overlays also show it in Up next / Today, so a color
-      // or name change must reach them live (and the schedule screens via scheduleChanged).
       await refreshAllCourts(); scheduleChanged(); return json(res, 200, { id, warnings: [...(themeHasColors(b.theme) ? [GAME_COLOR_NOTE] : []), ...await warningsFor(id)] });
     }
-    if (m === 'DELETE' && id) { runtimes.delete(id); await pool.query('DELETE FROM games WHERE id=$1', [id]); await refreshAllCourts(); return json(res, 200, { ok: true }); }
+    if (m === 'DELETE' && id) {
+      const rt = runtimes.get(id); if (rt?.timer) clearTimeout(rt.timer); runtimes.delete(id);
+      await pool.query('DELETE FROM games WHERE id=$1', [id]); await refreshAllCourts(); return json(res, 200, { ok: true });
+    }
+    if (m === 'POST' && id && seg[3] === 'cancel') {
+      const b = await readJson(req).catch(() => ({} as any));
+      const reason = b?.reason ? String(b.reason).trim().slice(0, 120) : null;
+      const force = !!b?.force;
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const g = (await client.query(`SELECT g.id, g.status, g.court_id, c.name AS court, to_char(g.scheduled_at AT TIME ZONE $2, 'YYYY-MM-DD') AS d, to_char(g.scheduled_at AT TIME ZONE $2, 'HH24:MI') AS t FROM games g LEFT JOIN courts c ON c.id = g.court_id WHERE g.id=$1 FOR UPDATE OF g`, [id, LEAGUE_TZ])).rows[0];
+        if (!g) throw new HttpError(404, 'game not found');
+        if (g.status === 'complete') throw new HttpError(409, 'Completed games cannot be cancelled.');
+        if (g.status === 'cancelled') { await client.query('ROLLBACK'); return json(res, 200, { ok: true, status: 'cancelled' }); }
+        if (g.status === 'active' && !force) throw new HttpError(409, 'This game is live right now. Confirm to cancel it and clear the court.');
+        if (g.status === 'active') {
+          const rt = runtimes.get(id); if (rt?.timer) clearTimeout(rt.timer); runtimes.delete(id);
+          await client.query('UPDATE courts SET current_game_id=NULL WHERE current_game_id=$1', [id]);
+        }
+        await client.query(`UPDATE games SET status='cancelled', cancelled_at=now(), cancel_reason=$2, updated_at=now() WHERE id=$1`, [id, reason]);
+        await client.query(`INSERT INTO game_changes(game_id, actor, kind, before, after, reason) VALUES ($1, 'admin', 'cancel', $2, $3, $4)`,
+          [id, JSON.stringify({ status: g.status, date: g.d, time: g.t, court: g.court }), JSON.stringify({ status: 'cancelled', date: g.d, time: g.t, court: g.court }), reason]);
+        await client.query('COMMIT');
+      } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+      await refreshAllCourts(); scheduleChanged();
+      return json(res, 200, { ok: true, id, status: 'cancelled', cancel_reason: reason });
+    }
+    if (m === 'POST' && id && seg[3] === 'restore') {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const g = (await client.query(`SELECT g.id, g.status, g.court_id, g.scheduled_at, g.duration_min, g.home_team_id, g.away_team_id, c.name AS court, to_char(g.scheduled_at AT TIME ZONE $2, 'YYYY-MM-DD') AS d, to_char(g.scheduled_at AT TIME ZONE $2, 'HH24:MI') AS t FROM games g LEFT JOIN courts c ON c.id = g.court_id WHERE g.id=$1 FOR UPDATE OF g`, [id, LEAGUE_TZ])).rows[0];
+        if (!g) throw new HttpError(404, 'game not found');
+        if (g.status !== 'cancelled') throw new HttpError(409, 'Only cancelled games can be restored.');
+        const clash = await floorConflict(g.court_id, g.scheduled_at, g.duration_min, id, false, client);
+        if (clash) throw new HttpError(409, `Can't restore: ${clash}.`);
+        const more = await slotConflicts(client, g.court_id, g.scheduled_at, g.duration_min, id, [g.home_team_id, g.away_team_id]);
+        if (more.length) throw new HttpError(409, `Can't restore: ${more[0]}.`);
+        await client.query(`UPDATE games SET status='scheduled', cancelled_at=NULL, cancel_reason=NULL, updated_at=now() WHERE id=$1`, [id]);
+        await client.query(`INSERT INTO game_changes(game_id, actor, kind, before, after, reason) VALUES ($1, 'admin', 'restore', $2, $3, NULL)`,
+          [id, JSON.stringify({ status: 'cancelled', date: g.d, time: g.t, court: g.court }), JSON.stringify({ status: 'scheduled', date: g.d, time: g.t, court: g.court })]);
+        await client.query('COMMIT');
+      } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+      await refreshAllCourts(); scheduleChanged();
+      return json(res, 200, { ok: true, id, status: 'scheduled' });
+    }
     if (m === 'POST' && id && seg[3] === 'start') { // admin "Start on court" (force = start anyway despite the shared floor)
       const sb = await readJson(req).catch(() => ({} as any));
       await activateGame(id, null, 'admin', !!sb?.force);
@@ -1772,21 +2093,18 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, u: URL):
     if (m === 'GET' && !id) return json(res, 200, (await pool.query(`SELECT q.id, q.name, q.coach, q.logo_url, (q.logo_data IS NOT NULL) AS has_logo,
       (SELECT count(*)::int FROM cheer_slots s WHERE s.squad_id=q.id) AS slots FROM cheer_squads q ORDER BY lower(q.name)`)).rows);
     if (m === 'POST' && !id) { const nid = await upsertSquad(await readJson(req)); scheduleChanged(); return json(res, 201, { id: nid }); }
-    if (m === 'PUT' && id) { await upsertSquad(await readJson(req), id); await refreshAllCourts(); scheduleChanged(); return json(res, 200, { id }); }
+    if (m === 'PUT' && id) { await upsertSquad(await readJson(req), id); practiceCache = null; await refreshAllCourts(); scheduleChanged(); return json(res, 200, { id }); }
     if (m === 'DELETE' && id) {
       const q = (await pool.query('SELECT name, (SELECT count(*)::int FROM cheer_slots WHERE squad_id=$1) AS n FROM cheer_squads WHERE id=$1', [id])).rows[0];
       if (!q) return json(res, 404, { error: 'cheer squad not found' });
       if (q.n > 0) return json(res, 409, { error: `"${q.name}" cheers in ${q.n} time slot${q.n === 1 ? '' : 's'}. Remove or change those slots first, then delete the squad.` });
-      await pool.query('DELETE FROM cheer_squads WHERE id=$1', [id]); return json(res, 200, { ok: true });
+      await pool.query('DELETE FROM cheer_squads WHERE id=$1', [id]); practiceCache = null; return json(res, 200, { ok: true });
     }
   }
-  // Pick a squad for a cheer-slot-conflict (L2): the candidate may be a legacy name that is not a squad yet, so
-  // create it by name (no coach: the legacy per-game data has none), then set the slot, in one transaction.
-  // Idempotent: a second click finds the squad and the slot already set and changes nothing.
   if (p === '/api/cheer-slots/pick' && m === 'POST') {
     const b = await readJson(req);
     const date = String(b.date || '').trim(), name = String(b.squad || '').trim().slice(0, 40);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new HttpError(400, 'date must be YYYY-MM-DD');
+    if (!isIsoDate(date)) throw new HttpError(400, 'date must be a real calendar date YYYY-MM-DD');
     let start: string; try { start = hourSlot(String(b.time ?? '')); } catch (e: any) { throw new HttpError(400, e.message); }
     if (!name) throw new HttpError(400, 'squad name required');
     const exists = (await pool.query('SELECT 1 FROM cheer_squads WHERE lower(name)=lower($1)', [name])).rowCount;
@@ -1807,7 +2125,7 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, u: URL):
     const id = seg[2] ? Number(seg[2]) : undefined;
     if (m === 'GET' && !id) {
       const d = u.searchParams.get('date');
-      if (d && !/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new HttpError(400, 'date must be YYYY-MM-DD');
+      if (d && !isIsoDate(d)) throw new HttpError(400, 'date must be a real calendar date YYYY-MM-DD');
       return json(res, 200, (await pool.query(`${SLOT_SELECT} ${d ? 'WHERE s.date=$1::date' : ''} ORDER BY s.date, s.slot_start`, d ? [d] : [])).rows);
     }
     if (m === 'POST' && !id) {
@@ -1847,16 +2165,15 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, u: URL):
     const { rows } = await pool.query(`SELECT g.id, to_char(g.scheduled_at AT TIME ZONE current_setting('TimeZone'),'YYYY-MM-DD') AS date,
       to_char(g.scheduled_at AT TIME ZONE current_setting('TimeZone'),'HH24:MI') AS time, COALESCE(c.slug,'') AS court, g.division,
       h.name AS home, a.name AS away,
-      CASE WHEN g.status='scheduled' THEN NULL ELSE COALESCE(g.final_home, (g.history->'present'->'home'->>'score')::int) END AS home_score,
-      CASE WHEN g.status='scheduled' THEN NULL ELSE COALESCE(g.final_away, (g.history->'present'->'away'->>'score')::int) END AS away_score, g.status, g.duration_min AS minutes, COALESCE(h.grade, a.grade) AS grade, COALESCE(h.gender, a.gender) AS gender,
+      CASE WHEN g.status IN ('scheduled','cancelled') THEN NULL ELSE COALESCE(g.final_home, (g.history->'present'->'home'->>'score')::int) END AS home_score,
+      CASE WHEN g.status IN ('scheduled','cancelled') THEN NULL ELSE COALESCE(g.final_away, (g.history->'present'->'away'->>'score')::int) END AS away_score, g.status, g.duration_min AS minutes, COALESCE(h.grade, a.grade) AS grade, COALESCE(h.gender, a.gender) AS gender,
       CASE WHEN g.swap_colors THEN 'true' ELSE '' END AS swap_colors, g.home_locker, g.away_locker,
       to_char(g.moved_from AT TIME ZONE current_setting('TimeZone'),'YYYY-MM-DD') AS moved_from_date, to_char(g.moved_from AT TIME ZONE current_setting('TimeZone'),'HH24:MI') AS moved_from_time
       FROM games g JOIN teams h ON h.id=g.home_team_id JOIN teams a ON a.id=g.away_team_id LEFT JOIN courts c ON c.id=g.court_id
       ORDER BY g.scheduled_at NULLS LAST, g.id`);
-    // Cheer is no longer a schedule column: it is per time slot (cheer_slots.csv).
     return csvOut(res, 'schedule.csv', toCsv(['id', 'date', 'time', 'court', 'division', 'home', 'away', 'home_score', 'away_score', 'status', 'minutes', 'grade', 'gender', 'swap_colors', 'home_locker', 'away_locker', 'moved_from_date', 'moved_from_time'], rows));
   }
-  if (p === '/api/import/teams.csv' && m === 'POST') { const r = await importTeams(await readBody(req)); await refreshAllCourts(); return json(res, 200, r); }
+  if (p === '/api/import/teams.csv' && m === 'POST') { const r = await importTeams(await readBody(req)); practiceCache = null; await refreshAllCourts(); return json(res, 200, r); }
   if (p === '/api/export/courts.csv') {
     const { rows } = await pool.query(`SELECT slug, name, location, array_to_string(conflicts_with, ' ') AS conflicts_with FROM courts ORDER BY id`);
     return csvOut(res, 'courts.csv', toCsv(['slug', 'name', 'location', 'conflicts_with'], rows));
@@ -1914,6 +2231,25 @@ function unprefixed(p: string): string | null {
   return p.startsWith(LEGACY_PREFIX + '/') ? p.slice(LEGACY_PREFIX.length) : null;
 }
 
+const SEC_HEADERS: Record<string, string> = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'SAMEORIGIN' };
+function isHttpsReq(req: http.IncomingMessage): boolean {
+  if (process.env.TRUST_PROXY === 'true' && String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https') return true;
+  if (/^https:\/\//i.test(process.env.PUBLIC_BASE_URL || '')) return true;
+  return Boolean((req.socket as any)?.encrypted);
+}
+function secHeaders(req: http.IncomingMessage, extra: Record<string, string> = {}): Record<string, string> {
+  return { ...SEC_HEADERS, ...(isHttpsReq(req) ? { 'strict-transport-security': 'max-age=31536000; includeSubDomains' } : {}), ...extra };
+}
+function pipeFile(filePath: string, res: http.ServerResponse) {
+  const s = fs.createReadStream(filePath);
+  s.on('error', (err) => {
+    console.error('[static] read error:', filePath, err?.message ?? err);
+    if (!res.headersSent) { res.writeHead(500, { 'content-type': 'text/plain', ...SEC_HEADERS }); res.end('Read error'); }
+    else res.destroy();
+  });
+  s.pipe(res);
+}
+
 const server = http.createServer(async (req, res) => {
   const u = new URL(req.url || '/', 'http://x');
   // Legacy prefix: prefixed pages match PAGES as before; anything else under the prefix is served as its clean path.
@@ -1924,61 +2260,83 @@ const server = http.createServer(async (req, res) => {
     if (cm) {
       const r = (await pool.query(`SELECT cheer_logo_data AS d, cheer_logo_mime AS m FROM games WHERE id=$1`, [Number(cm[1])])).rows[0];
       if (!r?.d || !['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(r.m)) { res.writeHead(404); return res.end(); }
-      res.writeHead(200, { 'content-type': r.m, 'cache-control': 'public, max-age=60', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" });
+      res.writeHead(200, secHeaders(req, { 'content-type': r.m, 'cache-control': 'public, max-age=60', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" }));
       return res.end(r.d);
     }
     const sm = /^\/logos\/squad\/(\d+)$/.exec(u.pathname); // cheer squad uploads (moved from games.cheer_logo_*)
     if (sm) {
       const r = (await pool.query('SELECT logo_data AS d, logo_mime AS m FROM cheer_squads WHERE id=$1', [Number(sm[1])])).rows[0];
       if (!r?.d || !['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(r.m)) { res.writeHead(404); return res.end(); }
-      res.writeHead(200, { 'content-type': r.m, 'cache-control': 'public, max-age=60', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" });
+      res.writeHead(200, secHeaders(req, { 'content-type': r.m, 'cache-control': 'public, max-age=60', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" }));
       return res.end(r.d);
     }
     const lm = /^\/logos\/(\d+)$/.exec(u.pathname);
     if (lm) {
       const r = (await pool.query('SELECT logo_data, logo_mime FROM teams WHERE id=$1', [Number(lm[1])])).rows[0];
       if (!r?.logo_data || !['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(r.logo_mime)) { res.writeHead(404); return res.end(); }
-      res.writeHead(200, { 'content-type': r.logo_mime, 'cache-control': 'public, max-age=60', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" });
+      res.writeHead(200, secHeaders(req, { 'content-type': r.logo_mime, 'cache-control': 'public, max-age=60', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" }));
       return res.end(r.logo_data);
     }
     // Mascot logos (deliverables/logos): immutable-ish static PNGs, cached a day.
     if (u.pathname.startsWith('/team-logos/')) {
       const f = logoFile(u.pathname);
-      if (!f) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end('Not found'); }
-      res.writeHead(200, { 'content-type': 'image/png', 'content-length': fs.statSync(f).size, 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff' });
-      return fs.createReadStream(f).pipe(res);
+      if (!f) { res.writeHead(404, secHeaders(req, { 'content-type': 'text/plain' })); return res.end('Not found'); }
+      res.writeHead(200, secHeaders(req, { 'content-type': 'image/png', 'content-length': String(fs.statSync(f).size), 'cache-control': 'public, max-age=86400' }));
+      return pipeFile(f, res);
     }
     // Retired full-day schedule screen: 404 like any unknown path (the /upwardbasketballscores/<slug> TV rule would match it).
-    if (/^\/(upwardbasketballscores\/)?schedule\/?$/.test(u.pathname)) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end('Not found'); }
+    if (/^\/(upwardbasketballscores\/)?schedule\/?$/.test(u.pathname)) { res.writeHead(404, secHeaders(req, { 'content-type': 'text/plain' })); return res.end('Not found'); }
     const page = PAGES.find(([re]) => re.test(u.pathname));
     let file = page ? page[1] : u.pathname.replace(/^\/+/, '');
     const full = path.resolve(PUBLIC_DIR, file);
-    if (!full.startsWith(PUBLIC_DIR + path.sep) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end('Not found'); }
+    if (!full.startsWith(PUBLIC_DIR + path.sep) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) { res.writeHead(404, secHeaders(req, { 'content-type': 'text/plain' })); return res.end('Not found'); }
     // Never stale after a deploy: HTML is no-cache + must-revalidate (and carries the current season colors inline);
     // JS/CSS/fonts are no-cache with an ETag, so a browser always revalidates and gets a cheap 304 when unchanged.
     const st = fs.statSync(full), ext = path.extname(full);
     if (ext === '.html') {
-      const html = fs.readFileSync(full, 'utf8').replace('</head>', `${seasonStyle()}</head>`);
+      let html = fs.readFileSync(full, 'utf8').replace('</head>', `${seasonStyle()}</head>`);
+      if (!season.festive) html = html.replace(/<html(\b[^>]*)>/i, '<html$1 data-calm="true">');
       const etag = `"h-${crypto.createHash('sha1').update(html).digest('base64url').slice(0, 16)}"`;
-      const hdr = { 'content-type': MIME[ext], 'cache-control': 'no-cache, must-revalidate', etag };
+      const hdr = secHeaders(req, { 'content-type': MIME[ext], 'cache-control': 'no-cache, must-revalidate', etag });
       if (req.headers['if-none-match'] === etag) { res.writeHead(304, hdr); return res.end(); }
       res.writeHead(200, hdr); return res.end(html);
     }
     const etag = `"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}"`;
-    const hdr = { 'content-type': MIME[ext] || 'application/octet-stream', 'cache-control': 'no-cache', etag, 'last-modified': st.mtime.toUTCString() };
+    const hdr = secHeaders(req, { 'content-type': MIME[ext] || 'application/octet-stream', 'cache-control': 'no-cache', etag, 'last-modified': st.mtime.toUTCString() });
     if (req.headers['if-none-match'] === etag) { res.writeHead(304, hdr); return res.end(); }
     res.writeHead(200, hdr);
-    fs.createReadStream(full).pipe(res);
+    pipeFile(full, res);
   } catch (e: any) {
     const msg = String(e?.message || e);
     const code = e instanceof HttpError ? e.status : /duplicate key/.test(msg) ? 409 : /foreign key/.test(msg) ? 400 : /required|must|pick|larger|assign|JSON|too large|unknown/.test(msg) ? 400 : 500;
-    if (code === 500) console.error(e);
+    if (code === 500) console.error(`[${new Date().toISOString()}] HTTP 500 ${req.method} ${u.pathname}:`, e);
     if (!res.headersSent) json(res, code, { error: code === 500 ? 'server error' : msg, ...(code !== 500 && e?.extra ? e.extra : {}) }, code === 413 ? { connection: 'close' } : {});
     else res.end();
   }
 });
 
+let shuttingDown = false;
+function installShutdown() {
+  const stop = (sig: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`[${new Date().toISOString()}] Received ${sig}; shutting down cleanly…`);
+    if (practiceTimer) clearTimeout(practiceTimer);
+    if (scheduleTimer) clearTimeout(scheduleTimer);
+    for (const rt of runtimes.values()) if (rt.timer) clearTimeout(rt.timer);
+    for (const c of clients) try { c.ws.close(1001, 'server restarting'); } catch {}
+    const force = setTimeout(() => process.exit(0), 5000);
+    force.unref();
+    server.close(() => { void pool.end().catch(() => {}).finally(() => process.exit(0)); });
+  };
+  process.once('SIGTERM', () => stop('SIGTERM'));
+  process.once('SIGINT', () => stop('SIGINT'));
+}
+
 async function main() {
+  if (/^prod/i.test(process.env.NODE_ENV || '') && !process.env.SESSION_SECRET) {
+    throw new Error('SESSION_SECRET must be set in production (an ephemeral secret would invalidate printed QR codes and sessions on restart).');
+  }
   for (let i = 0; ; i++) {
     try { await migrate(); break; } catch (e) {
       if (i >= 30) throw e;
@@ -2003,8 +2361,12 @@ async function main() {
   }
   await migrateColors(); // seeds write lowercase hex; normalize to #RRGGBB (idempotent)
   await loadSeason();
+  // Re-arm any active game clocks immediately after restart so period expiration never waits for a client reconnect.
+  const activeGames = (await pool.query(`SELECT id FROM games WHERE status='active'`)).rows;
+  for (const r of activeGames) await getRuntime(r.id).catch((e) => console.error(`[boot] failed to re-arm game #${r.id}:`, e?.message ?? e));
   await initPracticeClock();
   attachWs(server);
+  installShutdown();
   server.listen(PORT, () => console.log(`Scoreboard listening on :${(server.address() as any)?.port ?? PORT}`)); // PORT=0 -> OS-picked port (tests)
 }
 main().catch((e) => { console.error(e); process.exit(1); });

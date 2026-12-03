@@ -1,23 +1,25 @@
-/* Scorekeeper controller (owned by Sage). Phone-first (390), 3 columns from 900px.
-   Root hooks from score.js: data-view=picker|resume|game, data-conn, data-home-side, no-game, is-final,
-   tv-off, two-controllers; #pin-err[data-kind], .toast[data-kind], #confirm-dialog[data-kind],
-   .pick[data-status], .status-badge[data-status]. Team panels use the season tones via --home-color etc. */
+/* Scorekeeper controller (iPad-first + Phone).
+   Breakpoints: <768px phone (sticky top clock bar), 768-899px iPad portrait (Clock over Home|Away),
+   >=900px iPad landscape (zero-scroll 3-column Home|Clock|Away + single-row footer).
+   Root hooks from score.js: data-view=picker|resume|done|game, data-conn, data-home-side, no-game, is-final,
+   score-hidden, full-court, tv-off, two-controllers; #pin-err[data-kind], .toast[data-kind],
+   #confirm-dialog[data-kind], .pick[data-status], .status-badge[data-status]. */
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 html { --home-color: var(--season-light); --home-accent: var(--season-dark); --away-color: var(--season-dark); --away-accent: var(--season-light); /* SAGE: season vars */
   --bg: #0f1320; --panel: #171c2e; --raised: #262d45; --line: #3a4262; --ink: #fff; --muted: #b9bfd3; --blue: #7cc4ff; --blue-bg: #13294a; }
 body { background: var(--bg); color: var(--ink); font-family: "DejaVu Sans", "Liberation Sans", Arial, sans-serif; padding: 12px; min-height: 100vh; user-select: none; overflow-x: hidden; }
 button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; }
-.btn { border-radius: 14px; background: var(--raised); font-weight: 700; padding: 14px 6px; text-align: center; min-height: 56px; transition: transform .05s, filter .1s; }
-.btn:active { transform: scale(.96); filter: brightness(1.3); }
+.btn { border-radius: 14px; background: var(--raised); font-weight: 700; padding: 14px 8px; text-align: center; min-height: 54px; transition: transform .05s, filter .1s; }
+.btn:active { transform: scale(.96); filter: brightness(1.25); }
 .btn small { display: block; font-size: 13px; color: var(--muted); font-weight: 400; margin-top: 3px; min-height: 1em; }
-.btn.go { background: #1b8842; color: #fff; font-size: 24px; font-weight: 900; padding: 16px 0; }
+.btn.go { background: #1b8842; color: #fff; font-size: 22px; font-weight: 900; padding: 15px 10px; }
 .btn.go.stop { background: #c0392b; }
 .btn.pt { font-size: 32px; font-weight: 900; padding: 18px 0; min-height: 76px; }
 .home .btn.pt { background: var(--home-color); color: var(--home-fg, #111); } .away .btn.pt { background: var(--away-color); color: var(--away-fg, #fff); }
 .btn.undo { background: #5a2330; }
 
 /* ---------- header ---------- */
-.hdr { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.hdr { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; margin-bottom: 10px; }
 .title { font-size: 17px; font-weight: 800; flex: 1 1 200px; min-width: 0; }
 .side-chip { display: none; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; letter-spacing: .5px; padding: 4px 10px 4px 6px; border-radius: 20px; background: var(--raised); color: var(--ink); }
 [data-view="game"] .side-chip, [data-view="resume"] .side-chip { display: inline-flex; }
@@ -25,16 +27,38 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 .side-chip .sc-home { background: var(--home-color); } .side-chip .sc-away { background: var(--away-color); }
 .side-chip::after { content: "Home light · Away dark"; }
 [data-home-side="dark"] .side-chip::after { content: "Home dark · Away light (swapped)"; }
-.pills { display: flex; gap: 6px; flex-wrap: wrap; }
+.pills { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .pill { font-size: 13px; font-weight: 700; padding: 5px 10px; border-radius: 20px; background: #173d22; color: #5be37d; border: 1px solid #2c6b3c; }
 .pill.conn { border-style: solid; }
 [data-conn="offline"] .pill.conn, [data-conn="connecting"] .pill.conn { border: 2px dashed #b8962e; background: #3a3010; color: #ffe08a; animation: pill-breathe 2s ease-in-out infinite; }
 @keyframes pill-breathe { 50% { background: #4a3d14; } }
 .tv-off .pill.tv { background: #3a3010; color: #ffd24d; border: 1px dashed #6b5a1f; }
+.two-controllers .pill.tv { background: #3a3010; color: #ffe08a; border: 1px solid #b8962e; }
 .pill.warn { background: var(--raised); color: #e8eaf2; border: 2px dashed #7c86a8; }
 .pill.warn::before { content: "⟳"; display: inline-block; margin-right: 5px; animation: spin 1.2s linear infinite; }
+.hdr-btn { font-size: 13px; font-weight: 700; padding: 6px 12px; border-radius: 20px; background: var(--raised); color: #e8eaf2; border: 1px solid var(--line); min-height: 32px; }
+.hdr-btn:hover { filter: brightness(1.15); }
+.hdr-btn:active { transform: scale(.97); }
+.hdr-btn.sign-out { background: transparent; color: var(--muted); }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .pill.warn::before, [data-conn] .pill.conn { animation: none; } }
+
+/* Two-controller warning banner */
+.two-ctrl-warn { margin-bottom: 10px; padding: 8px 14px; border-radius: 12px; background: #3a3010; border: 2px solid #b8962e; color: #ffe9a8; font-size: 14px; font-weight: 700; text-align: center; }
+
+/* Phone-only sticky clock + start/stop bar (<768px) */
+.sticky-bar { display: none; }
+@media (max-width: 767px) {
+  .sticky-bar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    margin: -4px -12px 10px; padding: 8px 12px; background: rgba(15, 19, 32, .96); backdrop-filter: blur(8px);
+    border-bottom: 2px solid var(--line); box-shadow: 0 6px 16px rgba(0,0,0,.45); }
+  .sticky-clock { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+  .mini-time { font-family: "DejaVu Sans Mono", monospace; font-size: 28px; font-weight: 900; color: #fff; font-variant-numeric: tabular-nums; background: #000; padding: 3px 10px; border-radius: 8px; }
+  .mini-time[data-low="true"] { color: #ff4d42; }
+  [data-conn="offline"] .mini-time, [data-conn="connecting"] .mini-time { color: #d9b3b0; }
+  .mini-per { font-size: 13px; font-weight: 800; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .btn.mini-toggle { font-size: 16px; min-height: 44px; padding: 8px 16px; border-radius: 10px; flex: none; }
+}
 
 /* ---------- picker ---------- */
 .picker h2 { font-size: 20px; margin: 4px 0 12px; }
@@ -60,26 +84,46 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 .status-badge[data-status="complete"] { background: transparent; color: #d5d9e6; border: 2px dashed #6b7290; }
 .status-badge[data-status="complete"]::before { content: "✓"; }
 
-/* ---------- resume ---------- */
+/* ---------- resume & done summary ---------- */
 .resume { background: var(--blue-bg); border: 2px solid var(--blue); border-radius: 18px; padding: 20px 16px; display: flex; flex-direction: column; gap: 16px; text-align: center; }
 .resume::before { content: "▶ Game in progress"; font-size: 14px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--blue); }
 .resume-text { font-size: 21px; font-weight: 800; line-height: 1.35; }
 
-/* ---------- confirm dialog (Load / Complete game) ---------- */
-.confirm-dialog { margin: auto; width: min(440px, calc(100vw - 32px)); border: 0; border-radius: 20px; padding: 0; background: var(--panel); color: var(--ink);
+.done { background: #132a1d; border: 2px solid #2e8b57; border-radius: 18px; padding: 26px 20px; display: flex; flex-direction: column; gap: 14px; text-align: center; }
+.done h2 { font-size: 15px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: #5be37d; }
+.done-matchup { font-size: 20px; font-weight: 700; color: var(--muted); }
+.done-score { font-size: 32px; font-weight: 900; color: #fff; line-height: 1.25; }
+
+/* ---------- dialogs (Confirm & Set clock) ---------- */
+.confirm-dialog, .clock-dialog { margin: auto; width: min(440px, calc(100vw - 32px)); border: 0; border-radius: 20px; padding: 0; background: var(--panel); color: var(--ink);
   box-shadow: 0 0 0 2px var(--line), 0 24px 60px rgba(0,0,0,.6); }
-.confirm-dialog::backdrop { background: rgba(5,7,15,.78); }
-.confirm-dialog form { padding: 22px 18px 18px; display: flex; flex-direction: column; gap: 22px; }
+.confirm-dialog::backdrop, .clock-dialog::backdrop { background: rgba(5,7,15,.78); }
+.confirm-dialog form, .clock-dialog form { padding: 22px 18px 18px; display: flex; flex-direction: column; gap: 18px; }
 .confirm-dialog form::before { content: "Load this game?"; font-size: 13px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--blue); }
 .confirm-dialog[data-kind="complete"] form::before { content: "⚠ Lock the final score"; color: #ffc4a8; }
+.confirm-dialog[data-kind="unload"] form::before { content: "← Return to game list"; color: var(--blue); }
+.confirm-dialog[data-kind="period"] form::before { content: "⏱ Time remaining on clock"; color: #ffe08a; }
 .confirm-text { font-size: 20px; font-weight: 800; line-height: 1.4; }
-.confirm-actions { display: flex; justify-content: space-between; gap: 24px; }
-.confirm-actions .btn { flex: 1; min-height: 56px; font-size: 18px; padding: 12px 10px; }
-#confirm-cancel { background: transparent; border: 2px solid var(--line); color: var(--ink); }
-#confirm-ok { font-size: 20px; }
+.confirm-actions { display: flex; justify-content: space-between; gap: 16px; }
+.confirm-actions .btn { flex: 1; min-height: 54px; font-size: 18px; padding: 12px 10px; }
+#confirm-cancel, #clock-cancel { background: transparent; border: 2px solid var(--line); color: var(--ink); }
+#confirm-ok, #clock-ok { font-size: 19px; }
 .confirm-dialog[data-kind="complete"] #confirm-ok { background: #b3261e; color: #fff; }
+.confirm-dialog[data-kind="period"] #confirm-ok { background: #9c6b14; color: #fff; }
+
+.clock-dialog h3 { font-size: 15px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--blue); }
+.clock-inputs { display: flex; align-items: flex-end; justify-content: center; gap: 10px; }
+.clock-inputs label { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 1; }
+.clock-inputs label span { font-size: 13px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+.clock-inputs input { width: 100%; font-family: "DejaVu Sans Mono", monospace; font-size: 40px; font-weight: 900; text-align: center; padding: 10px 6px;
+  border-radius: 12px; border: 2px solid var(--line); background: #0b0e18; color: #fff; }
+.clock-inputs .colon { font-size: 40px; font-weight: 900; padding-bottom: 10px; color: var(--muted); }
+.clock-presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.clock-presets .preset { min-height: 44px; padding: 8px 4px; font-size: 16px; font-family: "DejaVu Sans Mono", monospace; }
+.clock-dlg-err { color: #ff8a80; font-size: 14px; font-weight: 700; text-align: center; }
+
 /* SAGE: Release 1 — START disabled at 0:00 with a hint (halftime bug fix). */
-.clock-hint { margin: 0; font-size: 16px; line-height: 1.35; color: #ffe9a8; background: #3a3010; border: 1px solid #6b5a1f; border-radius: 10px; padding: 8px 10px; text-align: center; }
+.clock-hint { margin: 0; font-size: 15px; line-height: 1.35; color: #ffe9a8; background: #3a3010; border: 1px solid #6b5a1f; border-radius: 10px; padding: 7px 10px; text-align: center; }
 .clock-hint[hidden] { display: none; }
 
 /* ---------- game ---------- */
@@ -87,9 +131,9 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 .panel { background: var(--panel); border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
 .team { border-top: 10px solid; }
 .home { border-color: var(--home-color); } .away { border-color: var(--away-color); box-shadow: inset 0 0 0 2px #3a4262; }
-.tn { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 900; text-transform: uppercase; }
+.tn { display: flex; align-items: center; gap: 10px; font-size: 21px; font-weight: 900; text-transform: uppercase; }
 .tn em { margin-left: auto; font-size: 13px; color: var(--muted); font-style: normal; }
-.sw { width: 44px; height: 44px; flex: none; border-radius: 50%; border: 3px solid #fff; display: flex; align-items: center; justify-content: center; font-size: 11px; }
+.sw { width: 42px; height: 42px; flex: none; border-radius: 50%; border: 3px solid #fff; display: flex; align-items: center; justify-content: center; font-size: 11px; }
 .home .sw { background: var(--home-color); color: var(--home-fg, #111); } .away .sw { background: var(--away-color); color: var(--away-fg, #fff); }
 .sc { font-size: 84px; font-weight: 900; text-align: center; line-height: 1.05; font-variant-numeric: tabular-nums; }
 .pts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
@@ -97,15 +141,22 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 .btn.timeout[hidden] { display: none; }
 html:not(.full-court) .panel.team .small { grid-template-columns: 1fr; }
 .small, .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.clock { font-family: "DejaVu Sans Mono", monospace; font-size: 64px; font-weight: 900; color: #fff; background: #000; text-align: center; border-radius: 12px; padding: 4px 0; font-variant-numeric: tabular-nums; border: 3px solid transparent; }
-.per { font-size: 20px; text-align: center; color: #dfe2ec; } .per b { font-size: 32px; }
+.clock { font-family: "DejaVu Sans Mono", monospace; font-size: 62px; font-weight: 900; color: #fff; background: #000; text-align: center; border-radius: 12px; padding: 4px 0; font-variant-numeric: tabular-nums; border: 3px solid transparent; }
+.per { font-size: 18px; text-align: center; color: #dfe2ec; } .per b { font-size: 26px; }
+.per .of-periods { font-size: 15px; color: var(--muted); }
 .foot { margin-top: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-/* Complete game: deliberately separated, outlined, full width, at the very end. */
-.btn.complete { grid-column: 1 / -1; margin-top: 28px; background: transparent; color: #ffc4a8; border: 2px solid #b3261e; position: relative; }
+/* Complete game: deliberately separated, outlined, full width on phone/portrait. */
+.btn.complete { grid-column: 1 / -1; margin-top: 16px; background: transparent; color: #ffc4a8; border: 2px solid #b3261e; position: relative; }
 .btn.complete::before { content: "🔒 "; }
 .btn.complete::after { content: "Locks the final score"; display: block; font-size: 12px; font-weight: 400; color: var(--muted); margin-top: 2px; }
+html.score-hidden .btn.complete::after { content: "Ends the game"; }
 .no-game-msg { display: none; }
 .is-final .grid { opacity: .6; }
+
+/* ---------- K-2nd compact cards (collapse empty score/button areas) ---------- */
+html.score-hidden .panel.team .pts,
+html.score-hidden .panel.team .small { display: none !important; }
+html.score-hidden .panel.team { padding: 12px 14px; justify-content: center; }
 
 /* ---------- PIN gate ---------- */
 .pin-gate { max-width: 360px; margin: 15vh auto; display: flex; flex-direction: column; gap: 14px; text-align: center; }
@@ -127,7 +178,7 @@ html:not(.full-court) .panel.team .small { grid-template-columns: 1fr; }
 .pin-gate .btn.go:disabled::before { content: "🔒 "; }
 
 /* ---------- toast ---------- */
-.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 10; padding: 12px 18px; border-radius: 12px;
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 30; padding: 12px 18px; border-radius: 12px;
   background: var(--raised); color: #fff; border: 1px solid var(--line); border-left: 6px solid var(--blue); box-shadow: 0 10px 30px rgba(0,0,0,.5);
   max-width: calc(100vw - 24px); width: max-content; font-weight: 600; line-height: 1.35; display: flex; gap: 10px; }
 .toast::before { content: "ⓘ"; font-weight: 900; }
@@ -139,17 +190,17 @@ html:not(.full-court) .panel.team .small { grid-template-columns: 1fr; }
 /* Frozen clock while offline: desaturated but readable (~9:1), dashed frame = non-color cue. */
 [data-conn="offline"] [data-clock], [data-conn="connecting"] [data-clock] { color: #d9b3b0; border-style: dashed; border-color: #6b7080; }
 
-/* ---- Round 4: offline / connecting on every screen (data-conn on #picker, #resume, #confirm-dialog, #pin-gate, #app).
-   Same language as the clock + pill: dashed frame, slight desaturation, a small text cue. No pointer-events changes. */
-:is(#picker, #resume, #pin-gate)[data-conn="offline"], :is(#picker, #resume, #pin-gate)[data-conn="connecting"] {
+/* ---- Round 4: offline / connecting on every screen (data-conn on #picker, #resume, #done, dialogs, #pin-gate, #app). */
+:is(#picker, #resume, #done, #pin-gate)[data-conn="offline"], :is(#picker, #resume, #done, #pin-gate)[data-conn="connecting"] {
   outline: 2px dashed #6b7080; outline-offset: 6px; border-radius: 16px; filter: saturate(.75); }
-:is(#picker, #resume, #pin-gate)[data-conn="offline"]::after, :is(#picker, #resume, #pin-gate)[data-conn="connecting"]::after,
-#confirm-dialog[data-conn="offline"] form::after, #confirm-dialog[data-conn="connecting"] form::after {
+:is(#picker, #resume, #done, #pin-gate)[data-conn="offline"]::after, :is(#picker, #resume, #done, #pin-gate)[data-conn="connecting"]::after,
+#confirm-dialog[data-conn="offline"] form::after, #confirm-dialog[data-conn="connecting"] form::after,
+#clock-dialog[data-conn="offline"] form::after, #clock-dialog[data-conn="connecting"] form::after {
   content: "⟳ Reconnecting…"; display: block; margin-top: 12px; padding: 8px 12px; border-radius: 10px;
   background: #262d45; color: #e8eaf2; border: 2px dashed #6b7080; font-size: 14px; font-weight: 700; text-align: center; }
 #pin-gate[data-conn]:is([data-conn="offline"], [data-conn="connecting"])::after { content: "⟳ Reconnecting…"; margin-top: 0; }
-#confirm-dialog:is([data-conn="offline"], [data-conn="connecting"]) { box-shadow: 0 0 0 2px #6b7080, 0 24px 60px rgba(0,0,0,.6); outline: 2px dashed #8a90a6; outline-offset: -8px; }
-#confirm-dialog:is([data-conn="offline"], [data-conn="connecting"]) form::after { margin-top: -8px; }
+:is(#confirm-dialog, #clock-dialog):is([data-conn="offline"], [data-conn="connecting"]) { box-shadow: 0 0 0 2px #6b7080, 0 24px 60px rgba(0,0,0,.6); outline: 2px dashed #8a90a6; outline-offset: -8px; }
+:is(#confirm-dialog, #clock-dialog):is([data-conn="offline"], [data-conn="connecting"]) form::after { margin-top: -8px; }
 #app:is([data-conn="offline"], [data-conn="connecting"]) .hdr { border-bottom: 2px dashed #6b7080; padding-bottom: 8px; }
 /* PIN causes, layered on the kind styles */
 .pin-gate .err[data-cause][data-cause="qr"]::before { content: "🔒 QR"; font-size: 13px; letter-spacing: .5px; background: #ffd9d6; color: #3a1518; border-radius: 6px; padding: 2px 6px; line-height: 1.4; }
@@ -159,27 +210,50 @@ html:not(.full-court) .panel.team .small { grid-template-columns: 1fr; }
 /* TV presence unknown while this phone is offline (html.presence-stale, .pill.tv[data-stale]): grey, dashed, neutral. */
 .presence-stale .pill.tv, .pill.tv[data-stale="true"] { background: #262d45; color: #d5d9e6; border: 2px dashed #6b7290; font-weight: 600; }
 
-/* Tablet landscape: team | clock | team */
-@media (min-width: 900px) {
-  .grid { grid-template-columns: 1fr 330px 1fr; }
-  .mid { order: 2; } .home { order: 1; } .away { order: 3; }
+/* ---------- iPad Portrait (768px - 899px): Clock on top, Home | Away side-by-side underneath ---------- */
+@media (min-width: 768px) and (max-width: 899px) {
+  .grid { grid-template-columns: 1fr 1fr; }
+  .mid { grid-column: 1 / -1; }
+  .sc { font-size: 96px; }
   .foot { grid-template-columns: repeat(3, 1fr); }
-  .sc { font-size: 110px; }
+  html.full-court .foot { grid-template-columns: repeat(4, 1fr); }
 }
-@media (min-width: 600px) { .picker, .resume { max-width: 640px; margin: 0 auto; } }
+
+/* ---------- iPad Landscape (>= 900px): Zero-scroll 3-column Home | Clock | Away + compact footer ---------- */
+@media (min-width: 900px) {
+  body { padding: 10px 14px; }
+  .hdr { margin-bottom: 8px; }
+  .grid { grid-template-columns: 1fr 310px 1fr; gap: 10px; align-items: stretch; }
+  .mid { order: 2; } .home { order: 1; } .away { order: 3; }
+  .panel { padding: 12px; gap: 8px; }
+  .btn { min-height: 48px; padding: 10px 8px; }
+  .btn.go { font-size: 20px; padding: 13px 8px; min-height: 54px; }
+  .btn.pt { font-size: 32px; min-height: 78px; padding: 16px 0; }
+  .clock { font-size: 56px; padding: 2px 0; }
+  .per { font-size: 16px; } .per b { font-size: 22px; }
+  .sc { font-size: 104px; margin: auto 0; }
+  /* Compact single-row footer so 1024x768 & 1180x820 never need vertical scrolling */
+  .foot { margin-top: 10px; display: flex; flex-wrap: nowrap; gap: 10px; align-items: stretch; }
+  .foot .btn { flex: 1 1 0; min-height: 52px; padding: 8px 10px; }
+  .foot .btn.complete { grid-column: auto; margin-top: 0; flex: 1.15 1 0; }
+  /* K-2nd: center clock nicely between compact team headers */
+  html.score-hidden .grid { align-items: start; }
+}
+
+@media (min-width: 600px) { .picker, .resume, .done { max-width: 640px; margin: 0 auto; } }
 [hidden] { display: none !important; }
 
-/* SAGE: minimal stopgap (2026-10) — longer period label ("1st Half · P2") and the score-hidden note. Restyle freely. */
-.per .no-score-note { font-size: .8em; opacity: .75; }
+/* SAGE: minimal stopgap (2026-10) — longer period label ("1st Half · P2") and the score-hidden note. */
+.per .no-score-note { display: block; font-size: 13px; opacity: .82; margin-top: 2px; }
 
-/* SAGE: stopgap (round 2) — K-2nd Grade games: score, points, fouls and timeouts are hidden (score.js sets
-   [data-team-stat] + hidden; .btn display rules would otherwise win over [hidden]). Restyle freely. */
+/* SAGE: stopgap (round 2) — K-2nd Grade games: score, points, and timeouts are hidden (score.js sets
+   [data-team-stat] + hidden; .btn display rules would otherwise win over [hidden]). */
 .score-hidden [data-team-stat] { display: none !important; }
 
-/* SAGE: Release 1 (2026-11-23) stopgaps — restyle freely.
-   Red clock at 1:00 or less (score.js sets [data-low]); the clock is white above that. Offline styling still wins. */
+/* SAGE: Release 1 (2026-11-23) — red clock at 1:00 or less (score.js sets [data-low]); white above that. */
 .clock[data-low="true"] { color: #ff4d42; }
 [data-conn="offline"] .clock[data-low="true"], [data-conn="connecting"] .clock[data-low="true"] { color: #d9b3b0; }
-/* Manual buzzer (full court games only). */
+
+/* Manual buzzer (full court games only, separated into footer). */
 .btn.buzzer { background: #6b3a00; color: #fff; border: 2px solid #ffb347; }
 .btn.buzzer[hidden] { display: none; }

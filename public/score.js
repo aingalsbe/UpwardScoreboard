@@ -11,9 +11,11 @@ const DEVICE_KEY = 'sb-device';              // random per-device id: wrong-PIN 
 localStorage.removeItem(`sb-pin-${court}`);  // older builds stored the PIN itself; sessions replace that
 const LOADED_KEY = `sb-loaded-${court}`;     // the game this device loaded/resumed (else: offer Resume)
 let snap = null, presence = {}, authed = false, lockUntil = 0, lockTimer = null;
-// Weekly court QR: /score/<court>?t=<token> signs in once, then the token is removed from the address bar.
+let manualCompletingId = null;               // set when user confirms Complete game (goes straight to picker)
+let doneSummary = null;                      // shown after P6 0:00 auto-complete until user taps "Pick next game"
+// Weekly court QR: /score/<court>?t=<token> signs in once; keep token in memory until auth settles so a mid-handshake drop still retries.
 let qrToken = new URLSearchParams(location.search).get('t');
-if (qrToken) history.replaceState(null, '', location.pathname);
+function clearQrFromUrl() { if (location.search) history.replaceState(null, '', location.pathname); }
 /** #pin-err text + data-kind (lockout | wrong | info | busy | readonly) for Sage's styles. */
 // data-kind: lockout | wrong | info | busy | readonly. data-cause (optional): qr (QR lockout) | revoked (QR replaced).
 function setErr(text, kind = 'info', cause = '') { const el = $('#pin-err'); el.textContent = text; el.dataset.kind = text ? kind : ''; if (cause && text) el.dataset.cause = cause; else delete el.dataset.cause; }
@@ -28,16 +30,18 @@ const conn = connect({
   court, role: 'score',
   onStatus: (st) => {
     root.dataset.conn = st;
-    // Also on each screen root (picker, resume, confirm dialog in the top layer, PIN gate), so CSS can dim them offline.
-    for (const id of ['picker', 'resume', 'confirm-dialog', 'pin-gate', 'app']) { const el = document.getElementById(id); if (el) el.dataset.conn = st; }
+    // Also on each screen root (picker, resume, done, dialogs in the top layer, PIN gate), so CSS can dim them offline.
+    for (const id of ['picker', 'resume', 'done', 'confirm-dialog', 'clock-dialog', 'pin-gate', 'app']) { const el = document.getElementById(id); if (el) el.dataset.conn = st; }
     if (st !== 'online') authed = false; // each new socket must re-authenticate before we send
     if (st === 'online') authenticate();
     render();
   },
   onState: (m) => { snap = m; presence = m.presence || presence; render(); },
   onMessage: (m) => {
-    if (m.type === 'ack' && m.loaded) { localStorage.setItem(LOADED_KEY, String(m.loaded)); render(); }
+    if (m.type === 'ack' && m.loaded) { doneSummary = null; manualCompletingId = null; localStorage.setItem(LOADED_KEY, String(m.loaded)); render(); }
+    if (m.type === 'ack' && m.unloaded) { doneSummary = null; manualCompletingId = null; localStorage.removeItem(LOADED_KEY); toast('Returned to game list.', 'info'); render(); }
     if (m.type === 'auth') {
+      if (qrToken) { qrToken = null; clearQrFromUrl(); }
       if (m.ok) {
         authed = true; clearLock();
         if (m.session) localStorage.setItem(SESSION_KEY, m.session);
@@ -68,7 +72,10 @@ const conn = connect({
 });
 
 function authenticate() {
-  if (qrToken && conn.send({ type: 'auth', qr: qrToken, device })) { qrToken = null; setErr('Signing in…', 'busy'); return; }
+  if (qrToken) {
+    if (conn.send({ type: 'auth', qr: qrToken, device })) setErr('Signing in…', 'busy');
+    return;
+  }
   const session = localStorage.getItem(SESSION_KEY);
   if (session) conn.send({ type: 'auth', session, device });
   else showGate();
@@ -86,13 +93,13 @@ function startLock(sec, cause) {
   lockUntil = Date.now() + (sec || 30) * 1000;
   showGate();
   const btn = $('#pin-gate button');
-  const tick = () => {
+  const tickLock = () => {
     const left = Math.ceil((lockUntil - Date.now()) / 1000);
     if (left <= 0) { clearLock(); setErr('You can try the PIN again now.', 'info'); authenticate(); return; }
     btn.disabled = true;
     setErr(lockCause === 'qr' ? `Too many invalid QR codes on this phone. Try again in ${left} s, then scan this week's code or enter the court PIN.` : `Too many wrong PINs. Try again in ${left} s.`, 'lockout', lockCause === 'qr' ? 'qr' : '');
   };
-  clearInterval(lockTimer); tick(); lockTimer = setInterval(tick, 250);
+  clearInterval(lockTimer); tickLock(); lockTimer = setInterval(tickLock, 250);
 }
 function clearLock() { lockUntil = 0; clearInterval(lockTimer); $('#pin-gate button').disabled = false; }
 
@@ -125,6 +132,10 @@ setInterval(() => { if (pending.size) flush(); }, 1000); // never stuck: keeps r
 window.addEventListener('beforeunload', (e) => { if (pending.size) { e.preventDefault(); e.returnValue = ''; } });
 
 document.querySelectorAll('[data-cmd]').forEach((b) => b.addEventListener('click', () => send('cmd', { cmd: JSON.parse(b.dataset.cmd) })));
+$('#clock-toggle-mini').addEventListener('click', () => {
+  const t = $('#clock-toggle');
+  if (!t.disabled) send('cmd', { cmd: JSON.parse(t.dataset.cmd) });
+});
 $('#undo').addEventListener('click', () => send('undo'));
 $('#redo').addEventListener('click', () => send('redo'));
 $('#banner').addEventListener('click', () => send('cmd', { cmd: { type: 'BANNER', text: snap?.game?.state.banner ? null : 'HALFTIME' } }));
@@ -133,34 +144,93 @@ $('#buzzer').addEventListener('click', () => {
   if (!snap?.game?.fullCourt) return;
   if (!authed || !conn.send({ type: 'buzzer', id: uid(), gameId: snap.game.id })) toast('Not connected. The buzzer did not play; try again in a moment.', 'warn');
 });
-// Confirm dialog (Load / Complete game). Falls back to confirm() where <dialog> isn't supported.
-function confirmBox(text, okLabel) {
+
+// Confirm dialog (Load / Complete game / Back to games / Mid-period Prev & Next). Falls back to confirm() where <dialog> isn't supported.
+function confirmBox(text, okLabel, kind = okLabel === 'Load' ? 'load' : 'complete') {
   const d = $('#confirm-dialog');
   if (!d.showModal) return Promise.resolve(confirm(text));
   $('#confirm-text').textContent = text; $('#confirm-ok').textContent = okLabel;
-  d.dataset.kind = okLabel === 'Load' ? 'load' : 'complete';
+  d.dataset.kind = kind;
   return new Promise((res) => { d.addEventListener('close', () => res(d.returnValue === 'ok'), { once: true }); d.returnValue = ''; d.showModal(); });
 }
+
+// Prev / Next period: confirm if time still remains on the clock so an accidental tap doesn't skip a period.
+document.querySelectorAll('[data-period-delta]').forEach((b) => b.addEventListener('click', async () => {
+  const g = snap?.game; if (!g) return;
+  const delta = Number(b.dataset.periodDelta);
+  const s = g.state;
+  if (delta > 0 && s.period >= s.rules.periods) return;
+  if (delta < 0 && s.period <= 1) return;
+  const rem = clockMs(s.clock, displayNow(conn));
+  if (rem > 0) {
+    const dir = delta > 0 ? `advance to ${periodLabel(s.period + 1, s.rules.periods)}` : `go back to ${periodLabel(s.period - 1, s.rules.periods)}`;
+    if (!(await confirmBox(`${fmtClock(rem)} is still on the clock. Really ${dir}?`, delta > 0 ? 'Next period' : 'Prev period', 'period'))) return;
+  }
+  send('cmd', { cmd: { type: 'PERIOD', delta } });
+}));
+
 const matchup = (x) => `${x.label || x.grade ? (x.label || x.grade) + ' · ' : ''}${x.home} vs ${x.away}`;
 $('#picker-list').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-game-id]'); if (!b) return;
   const x = (snap?.today || []).find((t) => String(t.id) === b.dataset.gameId); if (!x) return;
-  if (!(await confirmBox(`Load ${matchup(x)} on ${snap.court.name} Court?`, 'Load'))) return;
+  if (!(await confirmBox(`Load ${matchup(x)} on ${snap.court.name} Court?`, 'Load', 'load'))) return;
   if (!conn.send({ type: 'load', id: uid(), gameId: x.id })) toast('Not connected. Try again in a moment.', 'warn');
 });
-$('#resume-ok').addEventListener('click', () => { if (snap?.game) { localStorage.setItem(LOADED_KEY, String(snap.game.id)); render(); } });
+$('#resume-ok').addEventListener('click', () => { if (snap?.game) { doneSummary = null; localStorage.setItem(LOADED_KEY, String(snap.game.id)); render(); } });
+$('#done-next').addEventListener('click', () => { doneSummary = null; render(); });
+
+$('#back-to-games').addEventListener('click', async () => {
+  const g = snap?.game; if (!g || !g.untouched) return;
+  if (!(await confirmBox(`Return to the game list? ${g.home.name} vs ${g.away.name} has no score or clock time recorded yet.`, 'Back to games', 'unload'))) return;
+  if (!conn.send({ type: 'unload', id: uid(), gameId: g.id })) toast('Not connected. Try again in a moment.', 'warn');
+});
+
+$('#sign-out').addEventListener('click', () => {
+  localStorage.removeItem(SESSION_KEY);
+  localStorage.removeItem(LOADED_KEY);
+  doneSummary = null;
+  authed = false;
+  showGate('Signed out. Scan a court QR code or enter the PIN to sign back in.', 'info');
+});
+
 $('#complete-game').addEventListener('click', async () => {
   const g = snap?.game; if (!g) return;
   const s = g.state;
   const what = g.hideScore ? `${g.home.name} vs ${g.away.name} (no score is kept for K–2nd Grade)` : `The final score ${g.home.name} ${s.home.score} – ${s.away.score} ${g.away.name} will be locked.`;
-  if (await confirmBox(`Complete this game? ${what}`, 'Complete game')) send('cmd', { cmd: { type: 'END_GAME' } });
+  if (await confirmBox(`Complete this game? ${what}`, 'Complete game', 'complete')) {
+    manualCompletingId = g.id;
+    send('cmd', { cmd: { type: 'END_GAME' } });
+  }
 });
+
+// Modal Set clock dialog (replaces native prompt(), handles <1:00 and presets cleanly).
+const clockDlg = $('#clock-dialog');
+const mmIn = $('#clock-mm'), ssIn = $('#clock-ss'), clockErr = $('#clock-dlg-err');
 $('#set-clock').addEventListener('click', () => {
-  const cur = snap?.game ? fmtClock(clockMs(snap.game.state.clock, conn.serverNow())) : '';
-  const v = prompt('Set clock (mm:ss)', cur); if (!v) return;
-  const m = /^(\d{1,2}):(\d{2})$/.exec(v.trim()) || /^(\d{1,2})$/.exec(v.trim());
-  if (!m) return toast('Use mm:ss, e.g. 08:00');
-  send('cmd', { cmd: { type: 'CLOCK_SET', ms: (Number(m[1]) * 60 + Number(m[2] || 0)) * 1000 } });
+  if (!snap?.game) return;
+  const ms = clockMs(snap.game.state.clock, displayNow(conn));
+  const totalSec = Math.ceil(ms / 1000);
+  mmIn.value = String(Math.floor(totalSec / 60));
+  ssIn.value = String(totalSec % 60).padStart(2, '0');
+  clockErr.hidden = true; clockErr.textContent = '';
+  if (clockDlg.showModal) { clockDlg.showModal(); mmIn.focus(); mmIn.select(); }
+});
+clockDlg.querySelectorAll('[data-preset]').forEach((btn) => btn.addEventListener('click', () => {
+  const ms = Number(btn.dataset.preset);
+  send('cmd', { cmd: { type: 'CLOCK_SET', ms } });
+  if (clockDlg.open) clockDlg.close();
+}));
+$('#clock-cancel').addEventListener('click', () => { if (clockDlg.open) clockDlg.close(); });
+$('#clock-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const mm = Number(mmIn.value), ss = Number(ssIn.value);
+  if (!Number.isInteger(mm) || !Number.isInteger(ss) || mm < 0 || mm > 59 || ss < 0 || ss > 59) {
+    clockErr.textContent = 'Enter minutes (0–59) and seconds (0–59).';
+    clockErr.hidden = false;
+    return;
+  }
+  send('cmd', { cmd: { type: 'CLOCK_SET', ms: (mm * 60 + ss) * 1000 } });
+  if (clockDlg.open) clockDlg.close();
 });
 
 function toast(t, kind = 'info') {
@@ -168,15 +238,38 @@ function toast(t, kind = 'info') {
   el.textContent = t; document.body.appendChild(el); setTimeout(() => el.remove(), 3000);
 }
 const STATUS_LABEL = { scheduled: 'Scheduled', active: 'Active', complete: 'Complete' };
-/** Picker / resume / game: which part of the app this device shows. */
+/** Picker / resume / done / game: which part of the app this device shows. */
 function renderMode() {
   const g = snap?.game;
-  const mode = !g ? 'picker' : (localStorage.getItem(LOADED_KEY) === String(g.id) || [...pending.values()].some((p) => p.msg.gameId === g.id) ? 'game' : 'resume');
-  if (!g) localStorage.removeItem(LOADED_KEY);
+  const loadedId = localStorage.getItem(LOADED_KEY);
+  if (!g) {
+    if (loadedId && snap?.lastFinal && String(snap.lastFinal.id) === loadedId && manualCompletingId !== snap.lastFinal.id) {
+      doneSummary = snap.lastFinal;
+    }
+    localStorage.removeItem(LOADED_KEY);
+    manualCompletingId = null;
+  } else {
+    doneSummary = null;
+  }
+  const mode = g
+    ? (loadedId === String(g.id) || [...pending.values()].some((p) => p.msg.gameId === g.id) ? 'game' : 'resume')
+    : (doneSummary ? 'done' : 'picker');
   root.dataset.view = mode;
-  $('#picker').hidden = mode !== 'picker'; $('#resume').hidden = mode !== 'resume';
-  $('main.grid').hidden = mode !== 'game'; $('footer.foot').hidden = mode !== 'game';
+  $('#picker').hidden = mode !== 'picker';
+  $('#resume').hidden = mode !== 'resume';
+  $('#done').hidden = mode !== 'done';
+  $('main.grid').hidden = mode !== 'game';
+  $('footer.foot').hidden = mode !== 'game';
+  $('#sticky-bar').hidden = mode !== 'game';
+  $('#back-to-games').hidden = !(mode === 'game' && g?.untouched === true);
+  $('#sign-out').hidden = !authed || mode === 'game';
   if (mode === 'resume') $('#resume-text').textContent = `${matchup({ grade: g.grade, label: g.label, home: g.home.name, away: g.away.name })} is active on ${snap.court.name} Court.`;
+  if (mode === 'done' && doneSummary) {
+    $('#done-matchup').textContent = matchup(doneSummary);
+    $('#done-score').textContent = doneSummary.hideScore
+      ? 'K–2nd Grade · No score recorded'
+      : `${doneSummary.home} ${doneSummary.final_home ?? 0} – ${doneSummary.final_away ?? 0} ${doneSummary.away}`;
+  }
   if (mode === 'picker') {
     const list = snap?.today || [];
     const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -203,32 +296,35 @@ function render() {
     tvText: !online ? '○ TV status unknown (reconnecting)' : presence.displays ? `● TV connected${presence.controllers > 1 ? ` · ${presence.controllers} scorekeepers` : ''}` : '○ No TV connected',
   };
   const stale = !online;
+  const twoCtrl = !stale && presence.controllers > 1;
   root.classList.toggle('presence-stale', stale); // hook for Sage: grey the TV pill
   const tvPill = document.querySelector('.pill.tv'); if (tvPill) { if (stale) tvPill.dataset.stale = 'true'; else delete tvPill.dataset.stale; }
   root.classList.toggle('tv-off', !stale && !presence.displays);
-  root.classList.toggle('two-controllers', !stale && presence.controllers > 1);
+  root.classList.toggle('two-controllers', twoCtrl);
+  $('#two-ctrl-warn').hidden = !twoCtrl;
   if (g) {
     const side = (k) => ({
       ...g[k], ...s[k],
-      foulText: `${s[k].fouls}${g[k === 'home' ? 'away' : 'home'].bonus ? ' · BONUS' : ''}`, // this team's fouls put the OTHER team in bonus
       toText: `${s[k].timeoutsLeft} left${s.rules.timeoutsPerHalf ? ' this half' : ''}`, // full court only (1 per half)
     });
     Object.assign(view, {
       home: side('home'), away: side('away'),
       period: periodLabel(s.period, s.rules.periods), periods: s.rules.periods,
-      // 2nd Grade and below: TV/overlay/lobby hide the score; it is still kept here for the record.
-      scoreNote: g.hideScore ? ' · K–2nd Grade: no score, fouls or timeouts (clock, period, possession only)' : '',
+      // 2nd Grade and below: clock, period, possession only (no score or timeouts).
+      scoreNote: g.hideScore ? ' · K–2nd Grade: clock, period & possession only' : '',
       possText: s.possession ? (s.possession === 'home' ? `◀ ${g.home.name}` : `${g.away.name} ▶`) : 'not set',
       undoText: g.canUndo && s.lastLabel ? `last: ${s.lastLabel}` : '',
     });
     root.dataset.homeSide = g.homeSide || 'light'; // for a small light/dark chip (no cheer data here)
     root.style.setProperty('--home-color', g.home.color); root.style.setProperty('--home-accent', g.home.accent);
     root.style.setProperty('--away-color', g.away.color); root.style.setProperty('--away-accent', g.away.accent);
-    const t = $('#clock-toggle');
+    const t = $('#clock-toggle'), tm = $('#clock-toggle-mini');
     t.dataset.cmd = JSON.stringify({ type: s.clock.running ? 'CLOCK_STOP' : 'CLOCK_START' });
     t.textContent = s.clock.running ? '■ STOP CLOCK' : '▶ START CLOCK';
     t.classList.toggle('stop', s.clock.running);
-    // K-2nd Grade (hideScore): no points, fouls or timeouts. Those buttons and the score are hidden + disabled
+    tm.textContent = s.clock.running ? '■ STOP' : '▶ START';
+    tm.classList.toggle('stop', s.clock.running);
+    // K-2nd Grade (hideScore): no points or timeouts. Those buttons and the score are hidden + disabled
     // (data-team-stat, hidden by score.css under .score-hidden); the server refuses them too. Undo/Redo stay for
     // clock/period/possession; Undo is disabled when the last change is a score/foul/timeout (server refuses it).
     const hid = !!g.hideScore;
@@ -241,12 +337,23 @@ function render() {
     // Release 1: fouls are gone; timeouts and the buzzer button only on full court games (Full court or 5th-6th Grade).
     const fc = !!g.fullCourt;
     root.classList.toggle('full-court', fc);
-    document.querySelectorAll('[data-full-court]').forEach((b) => { const off = !fc || ('teamStat' in b.dataset && hid); b.hidden = off; b.disabled = off; });
+    document.querySelectorAll('[data-full-court]').forEach((b) => {
+      const off = !fc || ('teamStat' in b.dataset && hid);
+      b.hidden = off;
+      b.disabled = off;
+    });
+    // Disable Timeout when 0 remaining so taps aren't wasted.
+    if (fc && !hid) {
+      $('#to-home').disabled = s.home.timeoutsLeft <= 0;
+      $('#to-away').disabled = s.away.timeoutsLeft <= 0;
+    }
     $('#undo').disabled = !g.canUndo || (hid && /^(Home|Away) /.test(s.lastLabel || '')); $('#redo').disabled = !g.canRedo || (hid && /^(Home|Away) /.test(g.redoLabel || ''));
     $('#banner').textContent = s.banner === 'HALFTIME' ? 'Hide "Halftime"' : 'Show "Halftime"';
     // At 0:00 (stopped) START would do nothing: say why instead of looking hung (halftime bug, Release 1).
     const atZero = !s.clock.running && s.clock.remainingMs <= 0 && s.status !== 'complete';
     t.disabled = atZero;
+    tm.disabled = atZero;
+    $('#prev-period').disabled = s.period <= 1;
     $('#next-period').disabled = s.period >= s.rules.periods; // no overtime (Aaron, Release 1): Next stops at the last period
     const hint = $('#clock-hint');
     hint.hidden = !atZero;
@@ -256,16 +363,29 @@ function render() {
 }
 
 function tick() {
-  const el = $('[data-clock]');
+  const el = $('[data-clock]'), mini = $('[data-clock-mini]');
   if (el && snap?.game) {
     const ms = clockMs(snap.game.state.clock, displayNow(conn)), t = fmtClock(ms);
     if (el.textContent !== t) el.textContent = t;
+    if (mini && mini.textContent !== t) mini.textContent = t;
     // Release 1: red at 1:00 or less (score.css [data-low]).
     const low = ms <= 60000;
-    if (low !== (el.dataset.low === 'true')) { if (low) el.dataset.low = 'true'; else delete el.dataset.low; }
+    for (const c of [el, mini]) {
+      if (!c) continue;
+      if (low !== (c.dataset.low === 'true')) { if (low) c.dataset.low = 'true'; else delete c.dataset.low; }
+    }
   }
   requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);
-// keep the screen awake on phones that support it
-if ('wakeLock' in navigator) { const lock = () => navigator.wakeLock.request('screen').catch(() => {}); lock(); document.addEventListener('visibilitychange', () => !document.hidden && lock()); }
+// Keep the screen awake on iPads/phones (also retry on first pointer gesture for iOS Safari).
+if ('wakeLock' in navigator) {
+  let wakeSentinel = null;
+  const lock = () => {
+    if (wakeSentinel && !wakeSentinel.released) return;
+    navigator.wakeLock.request('screen').then((s) => { wakeSentinel = s; }).catch(() => {});
+  };
+  lock();
+  document.addEventListener('visibilitychange', () => !document.hidden && lock());
+  window.addEventListener('pointerdown', lock, { passive: true });
+}

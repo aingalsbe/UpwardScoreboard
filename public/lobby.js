@@ -67,6 +67,10 @@ function teamRow(g, side, live, tip = null) {
 /** One game section. Home is always listed first. */
 function gameSection(g, slot, note = 'No game right now') {
   if (!g) return `<section class="game ${slot === 'now' ? 'live' : 'next'}" data-slot="${slot}" data-state="empty"><div class="empty-note">${esc(note)}</div></section>`;
+  if (g.status === 'cancelled') {
+    const reason = g.cancelReason ? ` · ${esc(g.cancelReason)}` : '';
+    return `<section class="game ${slot === 'now' ? 'live' : 'next'} cancelled" data-slot="${slot}" data-state="cancelled" data-game-id="${g.id}"><div class="status"><span class="tag cancelled">✕ CANCELLED${reason}</span></div>${teamRow(g, 'home', false, null)}${teamRow(g, 'away', false, null)}</section>`;
+  }
   // Top slot: the live game, or (halftime roll-off) the court's next game shown as upcoming until it starts.
   const top = slot === 'now', live = top && g.status === 'active';
   const status = live ? `<div class="status"><span class="tag live">● LIVE</span><span class="when">${esc(quarter(g.period, g.periods))}</span><span class="clock" data-bind="clock" data-game-id="${g.id}">${esc(clockText(g))}</span></div>`
@@ -82,17 +86,25 @@ const cheerBand = (c, slot) => (!c ? '' : `<section class="cheer-band ${slot}" d
 <div class="row cheer span" data-row="cheer">${locker(c.locker)}
       ${who(c.name, c.coach, c.logo)}<span class="side">CHEER</span></div></section>`);
 const courtsOf = (band) => (band.layout === 'full' ? ['full'] : ['west', 'east']);
+const setMainHtml = (cls, html) => {
+  if (main.className !== cls) main.className = cls;
+  if (main._html !== html) { main.innerHTML = html; main._html = html; return true; }
+  return false;
+};
 
-function renderIdle() {
+function renderIdle(plan) {
   delete root.dataset.density; delete root.dataset.fitScaled; root.style.removeProperty('--fit-k');
   const had = (snap.games || []).length > 0;
-  document.querySelector('[data-bind="header"]').textContent = 'UPWARD BASKETBALL AND CHEER';
-  main.className = 'idle';
-  main.innerHTML = `<section class="idle" data-state="idle"><div class="idle-title" data-bind="idle-title">${esc(idleTitle(had, snap.date, realToday()))}</div>
+  const allCancelled = !!plan?.allCancelled;
+  const cancelReason = plan?.cancelReason || '';
+  document.querySelector('[data-bind="header"]').textContent = allCancelled ? 'GAMES CANCELLED' : 'UPWARD BASKETBALL AND CHEER';
+  const html = `<section class="idle${allCancelled ? ' is-cancelled' : ''}" data-state="${allCancelled ? 'cancelled' : 'idle'}"><div class="idle-title" data-bind="idle-title">${esc(idleTitle(had, snap.date, realToday(), allCancelled))}</div>
+${allCancelled && cancelReason ? `<div class="idle-reason" data-bind="cancel-reason">${esc(cancelReason)}</div>` : ''}
 <div class="idle-next" data-bind="idle-next">${esc(gameDays ? idleLine() : '')}</div></section>`;
+  setMainHtml('idle', html);
   if (!gameDays || Date.now() - gameDaysAt > 5 * 60000) loadGameDays().then(() => {
-    const el = main.querySelector('[data-bind="idle-next"]'); if (el) el.textContent = idleLine() || "";
-    const t = main.querySelector('[data-bind="idle-title"]'); if (t) t.textContent = idleTitle(had, snap.date, realToday());
+    const el = main.querySelector('[data-bind="idle-next"]'); if (el) el.textContent = idleLine() || '';
+    const t = main.querySelector('[data-bind="idle-title"]'); if (t) t.textContent = idleTitle(had, snap.date, realToday(), allCancelled);
   });
 }
 
@@ -102,23 +114,23 @@ function render() {
   document.querySelector('[data-bind="header"]').textContent = headerText(snap.date, p.header, demo ? undefined : (snap.today || null)); // R26: league date from the same snapshot; unknown -> dated; demo ?at keeps the old one
   document.querySelector('[data-bind="sub"]').textContent = `${snap.church?.name || 'Lenexa Baptist Church'} · Upward Basketball and Cheer`.toUpperCase();
   root.dataset.empty = String(p.empty);
-  if (p.empty) return renderIdle();
+  if (p.empty) return renderIdle(p);
   const allFull = (!p.now || p.now.layout === 'full') && (!p.next || p.next.layout === 'full');
   if (allFull) { // Friday: one Full Court panel, live then the UP NEXT bar then the next game below it
-    main.className = 'full';
-    main.innerHTML = `<div class="court" data-court="full">${tab('full')}
+    const html = `<div class="court" data-court="full">${tab('full')}
 <div class="pair">${p.now ? gameSection(p.now.courts.full, 'now') : ''}${p.next ? nextBar(p.nextTime) + '\n' + gameSection(p.next.courts.full, 'next') : ''}</div></div>`
       + cheerBand(p.cheer.now, 'now') + cheerBand(p.cheer.next, 'next');
+    setMainHtml('full', html);
     fitStage();
     return;
   }
   // Split day: band.now (tabs + live per court), cheer for the live slot, UP NEXT bar, band.next, cheer for the next slot.
-  main.className = 'split';
   // Mixed day (Full Court and split): next courts have no tabs, so each gets a real text label (WEST COURT / EAST COURT / FULL COURT).
   const label = (c) => `<span class="court-label" data-bind="court">${COURT_LABEL[c] || esc(c.toUpperCase())}</span>`;
   const band = (b, slot, withTabs) => `<div class="band ${slot}">\n${courtsOf(b).map((c) => `<div class="court" data-court="${c}">${withTabs ? tab(c) : ''}${slot === 'next' && p.mixed ? label(c) : ''}${gameSection(b.courts[c], slot, emptyNote(p, c))}</div>`).join('\n')}\n</div>`;
-  main.innerHTML = (p.now ? band(p.now, 'now', true) + cheerBand(p.cheer.now, 'now') : '')
+  const html = (p.now ? band(p.now, 'now', true) + cheerBand(p.cheer.now, 'now') : '')
     + (p.next ? '\n' + nextBar(p.nextTime) + '\n' + band(p.next, 'next', !p.now) + cheerBand(p.cheer.next, 'next') : '');
+  setMainHtml('split', html);
   fitStage();
 }
 
@@ -129,7 +141,11 @@ function render() {
  * transform scales the whole stage uniformly), so the result is the same at every viewport.
  */
 const STAGE_H = 1080, FIT_MARGIN = 12;
-function mainBottom() { return main.offsetTop + main.scrollHeight; }
+function mainBottom() {
+  const b = main.offsetTop + main.scrollHeight;
+  const last = main.lastElementChild;
+  return last ? Math.max(b, main.offsetTop + last.offsetTop + last.offsetHeight) : b;
+}
 function fitStage() {
   root.style.removeProperty('--fit-k'); delete root.dataset.fitScaled;
   const bands = main.querySelectorAll('.band, .cheer-band, .full .pair > .game, .next-bar').length;
@@ -141,7 +157,11 @@ function fitStage() {
   const k = Math.max(0.5, (STAGE_H - FIT_MARGIN - main.offsetTop) / main.scrollHeight);
   root.style.setProperty('--fit-k', k.toFixed(4)); root.dataset.fitScaled = 'true';
 }
-if (document.fonts?.ready) document.fonts.ready.then(() => { if (snap && !root.dataset.empty?.startsWith('t')) fitStage(); });
+if (document.fonts?.ready) {
+  const refit = () => { if (snap && !root.dataset.empty?.startsWith('t')) fitStage(); };
+  document.fonts.ready.then(refit);
+  document.fonts.addEventListener?.('loadingdone', refit);
+}
 
 let conn = { isOpen: () => false, lastServerNow: () => Date.now() };
 async function start() {
