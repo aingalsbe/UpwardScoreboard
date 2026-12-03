@@ -57,6 +57,7 @@ test('season.js: cheer-only change reapplies, missing/invalid cheer falls back, 
     WebSocket: class { readyState = 0; send() {} close() {} },
     CustomEvent: class { type: string; detail: any; constructor(type: string, init?: { detail?: any }) { this.type = type; this.detail = init?.detail; } },
     setTimeout: () => 0,
+    addEventListener() {},
   };
   sandbox.window = sandbox;
   sandbox.dispatchEvent = (e: any) => { events.push(e); };
