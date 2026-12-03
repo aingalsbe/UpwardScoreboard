@@ -110,7 +110,7 @@ test('normalization, courts, blank coaches, and the Spirit Squad warning', () =>
   assert.equal(plan.warnings.length, 1);
   assert.match(plan.warnings[0], /Spirit Squad/);
   assert.match(plan.warnings[0], /6:30/);
-  assert.match(plan.warnings[0], /not stored/);
+  assert.match(plan.warnings[0], /exception time/);
   assert.doesNotMatch(plan.warnings[0], /late|overlap|court/i);
 
   const ids = new Map<string, number>();

@@ -109,7 +109,6 @@ body { height: 100vh; overflow: hidden; display: flex; flex-direction: column; c
 .idle-brand .church-name { font-size: 5rem; font-weight: 900; }
 .waiting > [data-bind="court"] { font-size: 2.6rem; font-weight: 800; letter-spacing: .3rem; text-transform: uppercase; padding: .5rem 2rem; border-radius: 3rem;
   border: .25rem solid var(--season-light); color: var(--ink); }
-.waiting > [data-bind="court"]::after { content: " COURT"; }
 .next-up { display: none; flex-direction: column; align-items: center; gap: 1rem; min-width: 70rem; max-width: 90%; border-radius: 2.4rem; overflow: hidden;
   background: #fff; color: #111; box-shadow: 0 0 0 .4rem var(--season-light), 0 2rem 5rem rgba(0,0,0,.5); padding-bottom: 2.2rem; }
 .has-next-up .next-up { display: flex; }
@@ -177,22 +176,20 @@ body { height: 100vh; overflow: hidden; display: flex; flex-direction: column; c
 /* SAGE: stopgap — the period now reads "1st Half · P2" (was "2"); smaller so it fits the center column. */
 .period { font-size: 3.6rem; white-space: nowrap; }
 
-/* SAGE: Release 1 (2026-11-23) stopgaps — restyle freely.
-   Red clock at 1:00 or less (display.js: root .clock-low). White above that. Offline styling (above) still wins. */
+/* Red clock at 1:00 or less (display.js: root .clock-low). White above that. Offline styling (above) still wins. */
 .clock-low .clock { color: #ff4d42; text-shadow: 0 0 2rem rgba(255,77,66,.55); }
 .clock-low[data-conn="offline"] [data-clock], .clock-low[data-conn="connecting"] [data-clock] { color: #d9b3b0; text-shadow: none; }
-/* One-time "Tap to enable sound" (browser autoplay rule), centered over the board until the TV is tapped. */
-.sound-gate { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 20; display: flex; flex-direction: column; align-items: center; gap: .6rem;
-  padding: 2.4rem 4rem; border-radius: 1.6rem; border: .3rem solid var(--season-light, #FFC72C); background: rgba(10,12,20,.92); color: #fff; font: inherit; cursor: pointer;
+/* Visual horn feedback during any buzzer (live game or practice) */
+html.buzzing .clock { border-color: var(--season-light, #FFC72C); box-shadow: 0 0 0 .4rem var(--season-light, #FFC72C), 0 0 3.5rem var(--season-light, #FFC72C); }
+/* One-time "Tap to enable sound" (browser autoplay rule), positioned clear of the UP NEXT ticker with visible pointer cursor. */
+.sound-gate { position: fixed; left: 50%; bottom: 11.2vh; transform: translateX(-50%); z-index: 20; display: flex; flex-direction: row; align-items: center; gap: 1.2rem;
+  padding: 1.2rem 2.8rem; border-radius: 4rem; white-space: nowrap; border: .3rem solid var(--season-light, #FFC72C); background: rgba(10,12,20,.94); color: #fff; font: inherit; cursor: pointer !important;
   box-shadow: 0 2rem 6rem rgba(0,0,0,.6); }
-.sound-gate b { font-size: 3.2rem; font-weight: 900; letter-spacing: .1rem; }
-.sound-gate small { font-size: 1.6rem; color: #c9cee0; }
-.sound-gate-icon { font-size: 4.4rem; line-height: 1; }
+.sound-gate b { font-size: 2.4rem; font-weight: 900; letter-spacing: .1rem; }
+.sound-gate small { font-size: 1.5rem; color: #c9cee0; }
+.sound-gate-icon { font-size: 3rem; line-height: 1; }
 .sound-gate[hidden] { display: none; }
-.sound-gate { top: auto; bottom: 1.4rem; transform: translateX(-50%); flex-direction: row; gap: 1.2rem; padding: 1.2rem 2.8rem; border-radius: 4rem; white-space: nowrap; }
-.sound-gate b { font-size: 2.4rem; }
-.sound-gate small { font-size: 1.5rem; }
-.sound-gate-icon { font-size: 3rem; }
+html[data-sound="locked"] body { cursor: auto; }
 /* SAGE: Release 1 — league line under the church name on full-screen court TVs */
 @media (min-aspect-ratio: 5/4) {
   .top { display: grid; grid-template-columns: auto auto 1fr; grid-template-rows: auto auto; align-content: center; column-gap: 1rem; row-gap: .15rem; }
@@ -234,6 +231,9 @@ body { height: 100vh; overflow: hidden; display: flex; flex-direction: column; c
   letter-spacing: .06rem; background: var(--season-light); color: var(--season-light-fg, #111); border-color: #fff; text-shadow: none; }
 .practice-paused .practice-clock-val { border-style: dashed; border-color: var(--season-light); }
 .practice-mode.buzzing .practice-clock-card { box-shadow: 0 0 0 .5rem var(--season-light), 0 0 4rem var(--season-light); }
+#practice-view:is([data-conn="offline"], [data-conn="connecting"])::before {
+  content: "⟳ Reconnecting…"; font-size: 1.8rem; font-weight: 700; color: #e8eaf2; background: #262d45;
+  border: .2rem dashed #6b7080; padding: .45rem 1.4rem; border-radius: 2.4rem; }
 #practice-view:is([data-conn="offline"], [data-conn="connecting"]) .practice-clock-val { color: #d9b3b0; text-shadow: none; border-style: dashed; border-color: #6b7080; }
 @media (max-aspect-ratio: 5/4) {
   .practice-view { padding: 1.2rem 1.4rem 7.5rem; gap: 1.2rem; }

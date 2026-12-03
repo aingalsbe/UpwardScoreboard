@@ -8,7 +8,7 @@ COPY src ./src
 COPY test ./test
 COPY public ./public
 COPY data/season-2027 ./data/season-2027
-RUN npx tsc -p . && node --test dist/test/
+RUN npx tsc -p . && node --test dist/test/*.test.js
 
 FROM node:20-alpine
 ENV NODE_ENV=production

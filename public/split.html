@@ -5,18 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Upward Basketball and Cheer · West + East</title>
   <!-- Combined TV for the split floor. Each half is the normal TV board (/tv/<court>), so all display
-       logic, reconnects and offline freezing are reused. Layout lives in split.css (Sage). -->
+       logic, reconnects and offline freezing are reused. East half mutes duplicate practice buzzer audio. -->
   <link rel="stylesheet" href="/split.css">
 <script src="/season.js"></script></head>
 <body data-role="split">
   <main class="split">
     <section class="half west"><h2 class="court-label">West Court</h2><div class="frame"><iframe src="/tv/west" title="West court scoreboard"></iframe></div></section>
-    <section class="half east"><h2 class="court-label">East Court</h2><div class="frame"><iframe src="/tv/east" title="East court scoreboard"></iframe></div></section>
+    <section class="half east"><h2 class="court-label">East Court</h2><div class="frame"><iframe src="/tv/east?mutePracticeBuzz=1" title="East court scoreboard"></iframe></div></section>
   </main>
-  <script>
-    // Scale each 1920x1080 board to its half of the screen.
-    const fit = () => document.documentElement.style.setProperty('--vw', String(innerWidth));
-    addEventListener('resize', fit); fit();
-  </script>
 </body>
 </html>

@@ -1,20 +1,91 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Upward Basketball and Cheer</title><link rel="stylesheet" href="/admin.css"></head>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Upward Basketball and Cheer · Venue Hub</title>
+  <link rel="stylesheet" href="/admin.css">
+  <script src="/season.js"></script>
+  <style>
+    .hub-hero { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 10px; border-bottom: 1px solid #262d45; padding-bottom: 14px; margin-bottom: 18px; }
+    .hub-hero h1 { font-size: 26px; margin: 0; }
+    .hub-sub { color: #aab0c6; margin: 4px 0 0; }
+    .hub-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .hub-card { background: #171c2e; border: 1px solid #2a3150; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+    .hub-card h2 { margin: 0; font-size: 16px; color: var(--season-light, #ffc72c); text-transform: uppercase; letter-spacing: .6px; }
+    .hub-links { display: flex; flex-direction: column; gap: 8px; }
+    .hub-btn { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 14px; border-radius: 10px; background: #222840; color: #fff; text-decoration: none; font-weight: 700; min-height: 44px; border: 1px solid #333a55; }
+    .hub-btn:hover { background: #2b3352; border-color: #7cc4ff; }
+    .hub-btn small { font-weight: 400; color: #aab0c6; font-size: 13px; }
+    .hub-court-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; padding: 10px 12px; border-radius: 10px; background: #131828; border: 1px solid #262d45; }
+    .hub-court-name { font-weight: 800; font-size: 16px; }
+    .hub-court-links { display: flex; flex-wrap: wrap; gap: 8px; }
+    .hub-pill { padding: 7px 12px; border-radius: 8px; background: #262d45; color: #e8eaf2; text-decoration: none; font-weight: 700; font-size: 13px; min-height: 36px; display: inline-flex; align-items: center; }
+    .hub-pill:hover { background: #334066; color: #fff; }
+    .hub-pill.tv { background: #13294a; border: 1px solid #2d5a94; color: #dcecff; }
+    .hub-pill.score { background: #164428; border: 1px solid #2c6b3c; color: #a6f4bb; }
+    .hub-err { color: #ffc4c4; background: #3a1518; border: 1px solid #7a2c33; padding: 10px 14px; border-radius: 10px; }
+  </style>
+</head>
 <body>
   <main class="wrap">
-    <h1>🏀 Upward Basketball and Cheer</h1>
-    <p class="muted">Pick a court. TV and overlay links are public (read-only); the scorekeeper link asks for the court PIN.</p>
-    <table class="tbl"><thead><tr><th>Court</th><th>TV</th><th>Scorekeeper</th><th>OBS overlay</th></tr></thead><tbody id="courts"></tbody></table>
-    <p><a href="/admin">Admin →</a></p>
+    <header class="hub-hero">
+      <div>
+        <h1>🏀 Upward Basketball and Cheer</h1>
+        <p class="hub-sub">Lenexa Baptist Church · Quick links for gym TVs, scorekeeper iPads, and admin</p>
+      </div>
+      <a class="button primary" href="/admin">Admin Dashboard →</a>
+    </header>
+
+    <div class="hub-grid">
+      <section class="hub-card">
+        <h2>Court TVs &amp; Scorekeepers</h2>
+        <div id="courts" class="hub-links"><p class="muted">Loading courts…</p></div>
+        <a class="hub-btn" href="/split"><span>📺 Split Court TV (West + East)</span><small>/split</small></a>
+      </section>
+
+      <section class="hub-card">
+        <h2>Lobby &amp; Practice TVs</h2>
+        <div class="hub-links">
+          <a class="hub-btn" href="/lobby"><span>🏟 Lobby Schedule TV</span><small>/lobby</small></a>
+          <a class="hub-btn" href="/practice/basketball"><span>🏀 Practice TV · Basketball</span><small>/practice/basketball</small></a>
+          <a class="hub-btn" href="/practice/cheer"><span>📣 Practice TV · Cheer</span><small>/practice/cheer</small></a>
+        </div>
+      </section>
+
+      <section class="hub-card">
+        <h2>Administration</h2>
+        <div class="hub-links">
+          <a class="hub-btn" href="/admin"><span>⚙ Game Day &amp; Season Admin</span><small>/admin</small></a>
+          <a class="hub-btn" href="/admin/practice"><span>📅 Practice Schedule &amp; Cancellations</span><small>/admin/practice</small></a>
+        </div>
+        <p class="muted" style="font-size:13px;margin:4px 0 0;">TV and overlay links are public (read-only). Scorekeeper links ask for the weekly QR code or court PIN.</p>
+      </section>
+    </div>
   </main>
   <script>
-    fetch('/api/public/courts').then(r => r.json()).then(cs => {
-      document.getElementById('courts').innerHTML = cs.map(c => {
-        const s = encodeURIComponent(c.slug);
-        return `<tr><td>${c.name.replace(/</g,'&lt;')}</td><td><a href="/tv/${s}">/tv/${s}</a></td><td><a href="/score/${s}">/score/${s}</a></td><td><a href="/overlay/${s}">/overlay/${s}</a></td></tr>`;
-      }).join('');
-    });
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    fetch('/api/public/courts')
+      .then((r) => { if (!r.ok) throw new Error('Could not load courts'); return r.json(); })
+      .then((cs) => {
+        const box = document.getElementById('courts');
+        if (!cs.length) { box.innerHTML = '<p class="muted">No courts configured yet.</p>'; return; }
+        box.innerHTML = cs.map((c) => {
+          const s = encodeURIComponent(c.slug);
+          const tvUrl = `/${s}court`;
+          return `<div class="hub-court-row">
+            <span class="hub-court-name">${esc(c.name)}</span>
+            <span class="hub-court-links">
+              <a class="hub-pill tv" href="${tvUrl}">Court TV</a>
+              <a class="hub-pill score" href="/score/${s}">Scorekeeper</a>
+              <a class="hub-pill" href="${tvUrl}/overlay">Overlay</a>
+            </span>
+          </div>`;
+        }).join('');
+      })
+      .catch(() => {
+        document.getElementById('courts').innerHTML = '<p class="hub-err">Could not load the court list. Refresh to try again.</p>';
+      });
   </script>
 </body>
 </html>

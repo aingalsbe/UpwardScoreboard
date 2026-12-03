@@ -9,7 +9,12 @@ import { BOYS, GIRLS, demoWeekend, demoSeedPlan, divisionLabel, gradeOrder, LEAG
 export const pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL,
   max: 10,
-  options: `-c TimeZone=${process.env.TZ || 'UTC'}`, // league-local times for CSV + "up next"
+  connectionTimeoutMillis: 10_000,
+  idleTimeoutMillis: 30_000,
+  options: `-c TimeZone=${LEAGUE_TZ} -c statement_timeout=15000`, // league-local times for CSV + "up next"
+});
+pool.on('error', (err) => {
+  console.error('[db] unexpected idle client error:', err?.message ?? err);
 });
 
 export const SCHEMA = `
@@ -144,6 +149,23 @@ CREATE INDEX IF NOT EXISTS game_changes_game ON game_changes(game_id, id);
 -- games.cheer, cheer_logo_url/_data/_mime are READ-ONLY from here on: the backfill below reads them once and
 -- nothing writes them. Drop them once /api/warnings shows no cheer-slot-conflict and an export/import round-trip
 -- of cheer_slots.csv matches (planned for the release after the next import cycle).
+-- v1.1.1: 1-click game cancellations (status='cancelled' + timestamp + optional reason), festive look toggle, full coach names (<=60).
+ALTER TABLE games ADD COLUMN IF NOT EXISTS cancelled_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS cancel_reason TEXT CHECK (cancel_reason IS NULL OR length(cancel_reason) <= 120);
+INSERT INTO settings(key, value) VALUES ('festive_look', 'true') ON CONFLICT (key) DO NOTHING;
+DO $$ DECLARE r RECORD; BEGIN
+  FOR r IN SELECT conname, conrelid::regclass::text AS tbl FROM pg_constraint
+    WHERE conrelid IN ('teams'::regclass, 'cheer_squads'::regclass) AND contype = 'c'
+      AND pg_get_constraintdef(oid) LIKE '%coach%' AND pg_get_constraintdef(oid) LIKE '%<= 30%' LOOP
+    EXECUTE format('ALTER TABLE %s DROP CONSTRAINT %I', r.tbl, r.conname);
+  END LOOP;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'teams'::regclass AND conname = 'teams_coach_len_chk') THEN
+    ALTER TABLE teams ADD CONSTRAINT teams_coach_len_chk CHECK (coach IS NULL OR length(coach) <= 60);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'cheer_squads'::regclass AND conname = 'cheer_squads_coach_len_chk') THEN
+    ALTER TABLE cheer_squads ADD CONSTRAINT cheer_squads_coach_len_chk CHECK (coach IS NULL OR length(coach) <= 60);
+  END IF;
+END $$;
 `;
 
 export async function migrate(): Promise<void> {
@@ -157,7 +179,14 @@ export async function migrate(): Promise<void> {
   await migrateColors();
   await migrateCheerColors(); // after colors are canonical #RRGGBB, so the copy is uppercase
   await migrateCombinedGrades();
-  await loadSeasonLogos(pool).catch((e) => console.error('season logos:', e?.message ?? e)); // real 2027 season: fill empty team logos
+  // Fill 2027 season logos once on upgrade; do not re-overwrite if an admin intentionally cleared a logo later.
+  const loaded = (await pool.query(`SELECT value FROM settings WHERE key = 'season_logos_loaded'`)).rows[0]?.value;
+  if (!loaded) {
+    const res = await loadSeasonLogos(pool).catch((e) => { console.error('season logos:', e?.message ?? e); return null; });
+    if (res && (res.teams.matched + res.squads.matched) > 0) {
+      await pool.query(`INSERT INTO settings(key, value) VALUES ('season_logos_loaded', '1') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);
+    }
+  }
 }
 
 /**
@@ -526,25 +555,25 @@ export async function seedIfEmpty(): Promise<boolean> {
  * game still scheduled with no events, i.e. a stale demo weekend, which if-needed is allowed to roll forward).
  */
 export async function demoBlockedReason(q: { query: pg.Pool['query'] } = pool, nowMs = Date.now()): Promise<string | null> {
-  const w = demoWeekend(nowMs, 'America/Chicago');
+  const w = demoWeekend(nowMs, LEAGUE_TZ);
   const names = [...new Set(demoSeedPlan(w).flatMap((g) => [g.home, g.away]))];
   const marker = (await q.query(`SELECT value FROM settings WHERE key = 'season_data'`)).rows[0]?.value;
   if (marker && String(marker).trim()) return `real ${marker} season is loaded (settings.season_data)`;
   const foreign = (await q.query(`SELECT count(*)::int AS n FROM teams WHERE NOT (name = ANY($1::text[]))`, [names])).rows[0].n;
   if (foreign > 0) return `${foreign} non-demo team(s) exist`;
   const outside = (await q.query(`SELECT count(*)::int AS n FROM games g JOIN teams h ON h.id = g.home_team_id JOIN teams a ON a.id = g.away_team_id
-      WHERE (g.scheduled_at IS NULL OR (g.scheduled_at AT TIME ZONE 'America/Chicago')::date NOT BETWEEN $1::date AND $2::date)
+      WHERE (g.scheduled_at IS NULL OR (g.scheduled_at AT TIME ZONE $4)::date NOT BETWEEN $1::date AND $2::date)
         AND (g.status <> 'scheduled' OR EXISTS (SELECT 1 FROM game_events e WHERE e.game_id = g.id) OR NOT (h.name = ANY($3::text[]) AND a.name = ANY($3::text[])))`,
-    [w.fri, w.sat, names])).rows[0].n;
+    [w.fri, w.sat, names, LEAGUE_TZ])).rows[0].n;
   if (outside > 0) return `${outside} non-demo game(s) exist outside the demo weekend ${w.fri}/${w.sat}`;
   return null;
 }
 
 export async function seedDemo(mode: 'if-needed' | 'reset', nowMs = Date.now()): Promise<boolean> {
-  const w = demoWeekend(nowMs, 'America/Chicago');
+  const w = demoWeekend(nowMs, LEAGUE_TZ);
   if (mode === 'if-needed') {
     if (await demoBlockedReason(pool, nowMs)) return false;
-    const n = (await pool.query(`SELECT count(*)::int AS n FROM games WHERE (scheduled_at AT TIME ZONE 'America/Chicago')::date BETWEEN $1::date AND $2::date`, [w.fri, w.sat])).rows[0].n;
+    const n = (await pool.query(`SELECT count(*)::int AS n FROM games WHERE (scheduled_at AT TIME ZONE $3)::date BETWEEN $1::date AND $2::date`, [w.fri, w.sat, LEAGUE_TZ])).rows[0].n;
     if (n > 0) return false;
   }
   const plan = demoSeedPlan(w);
@@ -552,7 +581,8 @@ export async function seedDemo(mode: 'if-needed' | 'reset', nowMs = Date.now()):
   try {
     await client.query('BEGIN');
     await client.query('TRUNCATE game_events, cheer_slots, cheer_squads, games, teams, courts RESTART IDENTITY CASCADE');
-    await client.query(`DELETE FROM settings WHERE key IN ('season_data', 'practice_start', 'practice_end')`); // demo reset clears the real-season marker + practice range
+    await client.query(`DELETE FROM settings WHERE key IN ('season_data', 'season_logos_loaded', 'practice_start', 'practice_end', 'practice_clock')`); // demo reset clears real-season markers
+    await client.query('DELETE FROM practice_blackouts');
     for (const [k, v] of [['season_name', '2026–27 Upward'], ['season_dark', '#800000'], ['season_light', '#ffc72c']]) {
       await client.query('INSERT INTO settings(key, value) VALUES ($1,$2) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value', [k, v]);
     }
@@ -572,8 +602,8 @@ export async function seedDemo(mode: 'if-needed' | 'reset', nowMs = Date.now()):
     for (const g of plan) {
       const h = await team(g.home, g.grade, g.gender, g.homeCoach), a = await team(g.away, g.grade, g.gender, g.awayCoach);
       await client.query(`INSERT INTO games(court_id, home_team_id, away_team_id, scheduled_at, division, home_locker, away_locker)
-        VALUES ((SELECT id FROM courts WHERE slug=$1), $2, $3, ($4 || ' ' || $5)::timestamp AT TIME ZONE 'America/Chicago', $6, $7, $8)`,
-      [g.court, h, a, g.date, g.time, divisionLabel(g.grade, g.gender), g.homeLocker, g.awayLocker]);
+        VALUES ((SELECT id FROM courts WHERE slug=$1), $2, $3, ($4 || ' ' || $5)::timestamp AT TIME ZONE $9, $6, $7, $8)`,
+      [g.court, h, a, g.date, g.time, divisionLabel(g.grade, g.gender), g.homeLocker, g.awayLocker, LEAGUE_TZ]);
       if (g.cheer) { // one squad per hour, shared by every court
         const sid = await squadId(client, g.cheer);
         await client.query('UPDATE cheer_squads SET coach=$2 WHERE id=$1', [sid, g.cheerCoach ?? null]);
@@ -592,8 +622,13 @@ export async function seedDemo(mode: 'if-needed' | 'reset', nowMs = Date.now()):
  * Fill ONLY empty demo fields on an existing DB (never overwrites): team + cheer squad coaches (first names not
  * already used, deterministic by id), game home/away lockers and cheer slot lockers per slot (date + hour, all
  * courts) with the seed's rules: no room twice in a slot, including the cheer squad's room. Safe to re-run.
+ * Refuses to run when a real season is loaded (settings.season_data) unless force=true.
  */
-export async function fillDemoLockers(): Promise<{ teamCoaches: number; squadCoaches: number; gameLockers: number; slotLockers: number }> {
+export async function fillDemoLockers(opts: { force?: boolean } = {}): Promise<{ teamCoaches: number; squadCoaches: number; gameLockers: number; slotLockers: number }> {
+  if (!opts.force) {
+    const marker = (await pool.query(`SELECT value FROM settings WHERE key = 'season_data'`)).rows[0]?.value;
+    if (marker && String(marker).trim()) throw new Error(`Refusing fillDemoLockers: real ${marker} season is loaded (settings.season_data).`);
+  }
   const client = await pool.connect();
   const out = { teamCoaches: 0, squadCoaches: 0, gameLockers: 0, slotLockers: 0 };
   try {

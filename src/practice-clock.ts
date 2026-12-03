@@ -24,6 +24,7 @@ export interface PracticeData {
   basketball: PracticeBasketballEntry[];
   cheer?: { day: number; [key: string]: unknown }[];
   range?: PRange | null;
+  blackouts?: { date: string; reason?: string | null }[];
 }
 
 export interface PracticeSlot {
@@ -109,11 +110,12 @@ export function leagueEpochMs(date: string, hm: string, tz = LEAGUE_TZ): number 
 
 /**
  * Active basketball practice slots for a league-local date ('YYYY-MM-DD').
- * Returns [] if today is not a basketball practice day (or outside season range).
+ * Returns [] if today is not a basketball practice day, outside season range, or cancelled (blacked out).
  * Empty 1-hour slots (0 teams) are omitted. Teams are ordered west1, west2, east1, east2.
  */
 export function slotsForDate(data: PracticeData | null | undefined, date: string, tz = LEAGUE_TZ): PracticeSlot[] {
   if (!data) return [];
+  if ((data.blackouts || []).some((b) => b.date === date)) return [];
   const dow = dowOf(date);
   const disp = practiceDisplayOf(data, 'basketball', date, dow);
   if (!disp.today || disp.over) return [];

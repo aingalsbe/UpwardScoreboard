@@ -17,12 +17,12 @@ export const seasonConfig = {
   PERIODS: 6,
   PERIOD_LENGTH_MS: 6 * 60_000,
   TZ: 'America/Chicago',
-  /** Basketball practice_days. Cheer slots have no start time; they share these days. */
+  /** Basketball practice_days + cheer default hours (Mon/Thu 18:00-19:00; Wed basketball is 17:00-18:00 only). */
   PRACTICE_DAYS: [
-    { day: 1, start: '17:00', end: '21:00' },
-    { day: 2, start: '17:00', end: '21:00' },
-    { day: 3, start: '17:00', end: '21:00' },
-    { day: 4, start: '17:00', end: '21:00' },
+    { day: 1, start: '17:00', end: '21:00', cheerStart: '18:00', cheerEnd: '19:00' },
+    { day: 2, start: '17:00', end: '21:00', cheerStart: null as string | null, cheerEnd: null as string | null },
+    { day: 3, start: '17:00', end: '18:00', cheerStart: null as string | null, cheerEnd: null as string | null },
+    { day: 4, start: '17:00', end: '21:00', cheerStart: '18:00', cheerEnd: '19:00' },
   ],
   /** Game CSV "FacilityName" (trimmed, lowercased) -> courts.slug. */
   GAME_COURT: {

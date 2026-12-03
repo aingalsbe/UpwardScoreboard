@@ -82,9 +82,20 @@ Manual: `docker compose up -d --build`, `docker compose logs app`, `docker compo
 - **Six-period migration (2026-10):** also automatic, once (settings key `migration_six_periods`). Every **scheduled** game gets 6 periods (3 per half, 2 timeouts per half); **complete (final) and active games are not touched**. Back up first (dump below). The log line reads `Six-period migration: N scheduled game(s) ...`. A second one-time step (key `migration_six_min_periods`) gives scheduled games **6-minute periods** (rules, saved state and clock set to 6:00); it also runs on a database that already had the six-period step. Log: `Six-minute migration: N scheduled game(s) ...`. Check: `docker compose exec db psql -U scoreboard -d scoreboard -c "SELECT key, value FROM settings WHERE key LIKE 'migration_six%'"`.
 - **Data:** everything, including uploaded logos (bytea), lives in Postgres in the `pgdata` volume. One dump covers it all.
 
-Dump (inside the container, then copy out):
+Dump (repeatable scripts with 14-day retention, or manual inside the container):
+
+```bash
+# Linux / macOS (uses DATABASE_URL or docker compose db service)
+./scripts/backup-db.sh                 # writes backups/scoreboard-YYYYMMDD-HHMMSS.dump
+BACKUP_DIR=/mnt/nas/upward KEEP_DAYS=30 ./scripts/backup-db.sh
+```
 
 ```powershell
+# Windows (Docker Compose db service)
+powershell -ExecutionPolicy Bypass -File .\scripts\backup-db.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\backup-db.ps1 -OutDir .\backups -KeepDays 30
+
+# Or manual two-step dump:
 docker compose exec db pg_dump -U scoreboard -Fc -f /tmp/scoreboard.dump scoreboard
 docker compose cp db:/tmp/scoreboard.dump .\scoreboard.dump
 ```
@@ -97,7 +108,7 @@ docker compose exec db pg_restore -U scoreboard -d scoreboard --clean --if-exist
 docker compose restart app
 ```
 
-**NAS backup is not set up yet** for UpwardScoreboard. GitHub holds the code only; keep dumps somewhere safe yourself.
+Keep dumps on off-host storage (NAS, cloud drive, or laptop backup); GitHub holds code only.
 
 ### Mascot logos
 
@@ -113,17 +124,20 @@ Teams match on name + division ("5th Grade Boys"), squads on name, ignoring case
 
 **Logos** (team mascots, cheer squads) appear on the lobby, both practice screens, the court TV and the overlay, never on the scorekeeper (the server strips every logo field from scorekeeper messages). A missing or broken logo shows the initial badge on the lobby and practice screens.
 
-### Practice schedule (Mon–Thu)
+### Practice schedule (Mon–Thu) & blackouts (v1.1.1)
 
-Tables `practice_days` (day 1–4, basketball hours) and `practice_slots` (basketball: day, 1-hour start, court west1/west2/east1/east2, team; cheer: day, room, squad) are created by the normal start-up migration (additive, no data change). The demo seed fills a demo week; an existing database: `docker compose exec upward-app node dist/src/seed-practice.js` (only when no practice schedule exists). Real teams: Admin > Practice (`/admin/practice`). Displays: `/upwardbasketballscores/practice/basketball` and `/upwardbasketballscores/practice/cheer`.
+Tables `practice_days` (day 1–4, basketball hours + `cheer_start`/`cheer_end`), `practice_slots` (basketball: day, 1-hour start, court west1/west2/east1/east2, team; cheer: day, room, squad, optional exception `start_time`/`end_time`), and `practice_blackouts` (specific cancelled dates with optional reason) are created and upgraded by the normal start-up migration (additive, no data change). The demo seed fills a demo week; an existing database: `docker compose exec upward-app node dist/src/seed-practice.js` (only when no practice schedule exists). Real teams: Admin → Practice (`/admin/practice`). Displays: `/practice/basketball` and `/practice/cheer`.
 
-### Practice clocks (v1.1.0)
+### Practice clocks (v1.1.0 / v1.1.1)
 
-During scheduled basketball practice slots (slots with at least one team, within the optional season practice range), court TVs without an active game switch automatically to practice mode with **DEVO** (25:00) and **PRACTICE ENDS** (60:00) countdowns and a 5 s buzzer on each 0:00 crossing. Admin → Today shows a **Practice clocks** card during active slots with Pause/Resume (`POST /api/practice/clock/pause`, `/resume`) and Restart (`POST /api/practice/clock/restart`); status is available at `GET /api/practice/clock`. Pause/restart control state is stored in `settings` under key `practice_clock` (no schema change), scoped to the current practice hour so it survives restarts and clears automatically when the next hour starts or practice ends.
+During scheduled basketball practice slots (slots with at least one team, within the optional season practice range, and not blacked out in `practice_blackouts`), court TVs without an active game switch automatically to practice mode with **DEVO** (25:00) and **PRACTICE ENDS** (60:00) countdowns and a 5 s arena-horn buzzer on each 0:00 crossing. Admin → Today shows a **Practice clocks** card with connected TV count, **Test Buzzer** (`POST /api/practice/clock/buzzer`), and during active slots Pause/Resume (`POST /api/practice/clock/pause`, `/resume`) and Restart (`POST /api/practice/clock/restart`); status is available at `GET /api/practice/clock`. Pause/restart control state is stored in `settings` under key `practice_clock` (no schema change), scoped to the current practice hour so it survives restarts and clears automatically when the next hour starts or practice ends.
 
-### Reschedule migration (feature/reschedule)
-Additive only, applied automatically on server start: `games.moved_from` (timestamptz, nullable) and a new `game_changes` audit table + index. Nothing is dropped or rewritten. **Take a `pg_dump` before deploying** (see above), then restart the app.
-Endpoints (admin cookie): `POST /api/games/:id/reschedule {date, time?, reason?, dryRun?}` (Fri/Sat only; tip-off 08:00–21:00 league time, `GAME_TIP_WINDOW` in src/schedule.ts, a default for Aaron to confirm; `time` defaults to the current tip-off; 409 `{errors[]}` on conflicts) and `GET /api/games/:id/changes` (history). A plain `PUT /api/games/:id` that changes the time follows the same Fri/Sat + hours rules and is logged too. Creating a game (`POST /api/games`, 409 `{errors[]}`) and schedule.csv import use the same validator (`gameTimeErrors`): a new row, or a row that changes a game's time, on another day or outside 08:00–21:00 is not imported and is listed as `row N: <date> <time>: <reason> (row not imported)`; an exported row whose time is unchanged still round-trips. (08:00–21:00 confirmed by Aaron 2026-10-23.) Since round 19 (Aaron 2026-10-23), create and import also block the same checks as reschedule/edit: shared floor, same court in use, a team already playing then (create: 409 with every reason in `errors[]`, shown in full by the Admin game form; import: `row N: <date> <time>: <reasons> (row not imported)`). Final games in a CSV (status `complete`/`final`, or a game already final) are exempt from the Fri/Sat + hours rule (warning `(final game, imported anyway)`) and don't block other finals, so a results restore works; a new final row needs home_score and away_score and is stored as final. schedule.csv export gains read-only `moved_from_date,moved_from_time` columns.
+### Cancellations & Reschedule migrations
+
+Additive only, applied automatically on server start: `games.moved_from`, `games.cancelled_at`, `games.cancel_reason`, `practice_blackouts`, and `game_changes` audit table + index. Nothing is dropped or rewritten. **Take a backup before deploying** (see above), then restart the app.
+- **Game cancellations (v1.1.1):** `POST /api/games/:id/cancel` / `restore` and whole-day `POST /api/games/cancel-day` / `restore-day` (admin cookie). Cancelled games stay visible with `CANCELLED` banners/badges on the Lobby TV and cannot be loaded or scored by scorekeepers; restoring returns them to `scheduled`.
+- **Practice night blackouts (v1.1.1):** `GET/POST/DELETE /api/practice/blackouts` (admin cookie, managed in `/admin/practice`). Blacked-out dates display a `PRACTICE CANCELLED` banner on `/practice/basketball` and `/practice/cheer` and silence court TV practice clocks and buzzers.
+- **Rescheduling:** `POST /api/games/:id/reschedule {date, time?, reason?, dryRun?}` (Fri/Sat only; tip-off 08:00–21:00 league time, `GAME_TIP_WINDOW` in src/schedule.ts; `time` defaults to the current tip-off; 409 `{errors[]}` on conflicts) and `GET /api/games/:id/changes` (history). A plain `PUT /api/games/:id` that changes the time follows the same Fri/Sat + hours rules and is logged too (blocked on active/cancelled games). Creating a game (`POST /api/games`, 409 `{errors[]}`) and schedule.csv import use the same validator (`gameTimeErrors`): a new row, or a row that changes a game's time, on another day or outside 08:00–21:00 is not imported and is listed as `row N: <date> <time>: <reason> (row not imported)`; an exported row whose time is unchanged still round-trips. Create and import also block shared floor, same court in use, and a team already playing then. Final games in a CSV (status `complete`/`final`, or a game already final) are exempt from the Fri/Sat + hours rule (warning `(final game, imported anyway)`) and don't block other finals, so a results restore works; a new final row needs home_score and away_score and is stored as final. schedule.csv export includes read-only `moved_from_date,moved_from_time` columns.
 
 ## 8. URLs, ports and dev logins
 
@@ -131,20 +145,20 @@ App on **http://localhost:3000** (health: `/api/health`). Postgres is not publis
 
 | Screen | URL |
 | --- | --- |
-| Court picker | http://localhost:3000/ |
+| Venue Hub | http://localhost:3000/ |
 | Admin | http://localhost:3000/admin |
 | Scorekeeper | `/score/full`, `/score/west`, `/score/east` |
 | TV | `/fullcourt`, `/westcourt`, `/eastcourt` (add `/overlay` for OBS); the old `/upwardbasketballscores/<court>court` links still work. Court TVs show "Tap to enable sound" once after loading (buzzer; browser autoplay rule) unless the browser is started with `--autoplay-policy=no-user-gesture-required` (see "Court TV kiosk + buzzer sound" below) |
-| West + East on one TV | `/tv/split` |
-| Lobby TV | `/upwardbasketballscores/lobby` (alias `/lobby`, `?day=fri`, `?day=sat`, `?date=YYYY-MM-DD`) |
+| West + East on one TV | `/split` (alias `/tv/split`) |
+| Lobby TV | `/lobby` (alias `/upwardbasketballscores/lobby`, `?day=fri`, `?day=sat`, `?date=YYYY-MM-DD`) |
 
 Dev-only logins (from `.env.demo` / `DEMO.md`): admin password `change-me-admin`; PINs Full `1111`, West `2222`, East `3333`.
 
-### Court TV kiosk + buzzer sound (Release 1)
+### Court TV kiosk + arena-horn buzzer sound (v1.1.1)
 
-Court TVs play a 3-second buzzer when a period's clock hits 0:00 (and on the scorekeeper/Admin Buzzer button, full court games). Browsers block sound until someone taps the page, so a TV opened normally shows **"Tap to enable sound"** at the bottom after every load/reload. **Start each court TV browser with `--autoplay-policy=no-user-gesture-required`** so the buzzer works with no tap (Aaron, 2026-11-23). No app setting is needed.
+Court TVs play a 3-second multi-voice arena-horn buzzer (voiced for TV speakers in noisy gyms: 5-voice horn cluster 370–1108 Hz with 220 Hz high-pass, +9 dB @ 2.8 kHz presence boost, and limiter) when a period's clock hits 0:00, on the scorekeeper/Admin Buzzer button (full court games), on Admin → Today **Test Buzzer** (`POST /api/courts/:id/buzzer` / `/api/practice/clock/buzzer`), and for 5 seconds at practice DEVO/END 0:00. On `/split`, the East iframe passes `?mutePracticeBuzz=1` so practice buzzers play cleanly once per TV instead of double-playing. Browsers block sound until someone taps the page, so a TV opened normally shows **"Tap to enable sound"** at the bottom after every load/reload. **Start each court TV browser with `--autoplay-policy=no-user-gesture-required`** so the buzzer works with no tap (Aaron, 2026-11-23). No app setting is needed.
 
-Windows shortcut targets (one shortcut per TV; replace `<host>` with the scoreboard address and pick the court URL: `/fullcourt`, `/westcourt`, `/eastcourt` or `/tv/split`):
+Windows shortcut targets (one shortcut per TV; replace `<host>` with the scoreboard address and pick the court URL: `/fullcourt`, `/westcourt`, `/eastcourt` or `/split`):
 
 ```text
 Microsoft Edge (kiosk, full screen):

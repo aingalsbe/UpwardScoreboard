@@ -62,7 +62,7 @@ main.idle { display: grid; place-items: center; height: 80rem; }
 .idle-card { background: #000; border: .6rem solid var(--gold); border-radius: 3rem; padding: 5rem 8rem; text-align: center; }
 .idle-title { font: 900 7rem/1.1 "Montserrat", sans-serif; color: #fff; }
 .idle-next { margin-top: 2rem; font: 800 4.8rem "Montserrat", sans-serif; color: var(--season-light-on-dark); }   /* SAGE: was gold; season light on black, white if too dark */
-.demo { position: absolute; z-index: 2; right: 2rem; top: 1.4rem; font: 800 2.8rem "Montserrat", sans-serif; background: var(--maroon); color: #fff; padding: .4rem 1.6rem; border-radius: 1rem; } /* white on maroon 10.9:1 */
+.demo { position: absolute; z-index: 2; right: 6rem; bottom: 2.2rem; font: 800 2.4rem "Montserrat", sans-serif; background: var(--maroon); color: #fff; padding: .4rem 1.4rem; border-radius: 1rem; } /* white on maroon 10.9:1 */
 [hidden] { display: none !important; }
 
 /* SAGE: season colors only (Aaron 2026-10-23): court cards = season light with --season-light-fg text; demo tag = season dark.
@@ -101,3 +101,25 @@ body[data-fit-scaled] main { transform: scale(var(--fit-k, 1)); transform-origin
   object-view-box: inset(11% 0); margin-left: auto; margin-right: auto; }
 .cheer-grid[data-cols="4"] .card img.mascot { width: 15rem; height: 10rem; }
 body[data-density="tight"] .cheer-grid .card img.mascot { width: 13.2rem; height: 8.8rem; }
+
+/* Cheer exception time badge (shown ONLY on squads whose time differs from the night's default, e.g. Spirit Squad 6:30–7:30 PM) */
+.card .time-ex { display: inline-block; margin-top: .8rem; padding: .3rem 1.4rem; border-radius: 99rem;
+  font: 900 2.4rem/1.1 "Montserrat", sans-serif; letter-spacing: .04rem;
+  background: var(--gold); color: var(--season-light-fg, #111); border: .25rem solid #fff; }
+.cheer-grid[data-cols="4"] .card .time-ex { font-size: 2.1rem; padding: .25rem 1.1rem; }
+body[data-density="tight"] .card .time-ex { font-size: 1.9rem; margin-top: .5rem; }
+
+/* Cheer header with time range (e.g. MONDAY CHEER · 6:00–7:00 PM) fits comfortably alongside the page pill */
+body.cheer h1 { font-size: 8.8rem; }
+
+/* Cancelled practice night card */
+.idle-card.is-cancelled { background: rgba(65, 16, 22, .94); border-color: #ff8a80; box-shadow: 0 2rem 5rem rgba(0,0,0,.6); }
+.idle-card.is-cancelled .idle-title { color: #ffe2e0; }
+.idle-reason { margin-top: 1.6rem; font: 800 4.4rem/1.15 "Montserrat", sans-serif; color: #ffd24d; }
+
+/* Offline reconnecting pill on Practice TVs */
+body[data-conn="offline"]::after {
+  content: "⟳ Reconnecting…"; position: fixed; left: 2.4rem; top: 1.6rem; z-index: 6;
+  font: 800 2.2rem "Montserrat", sans-serif; color: #ffe08a; background: #2a2208;
+  border: .25rem dashed #ffe08a; border-radius: 3rem; padding: .45rem 1.6rem; }
+

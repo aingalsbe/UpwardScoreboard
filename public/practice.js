@@ -1,6 +1,6 @@
-// Practice TV (Mon–Thu): /upwardbasketballscores/practice/{cheer,basketball}. Polls /api/public/practice each minute,
-// renders Sage's mockup markup (deliverables/mockups/practice) with its hooks, rotates pages per practice-view.js.
-import { planPractice, rotation, parsePracticeDemo, practiceDisplayDay, previewDateLabel, ampm, COURTS, COURT_NAME, DAY, toMin } from './practice-view.js';
+// Practice TV (Mon–Thu): /practice/{cheer,basketball}. Polls /api/public/practice each minute,
+// renders Sage's mockup markup with its hooks, rotates pages per practice-view.js, and shows blackout notices.
+import { planPractice, rotation, parsePracticeDemo, practiceDisplayDay, previewDateLabel, blackoutFor, timeRangeLabel, ampm, COURTS, COURT_NAME, DAY, toMin } from './practice-view.js';
 import { mascotHtml, installLogoFallback } from './logo-badge.js';
 installLogoFallback(); // broken logo URL -> initial badge
 import { nextEvent, nextEventText, addDays } from './next-event.js';
@@ -24,12 +24,6 @@ fit(); addEventListener('resize', fit);
 
 /** Cheer columns: up to 6 squads in Sage's 3-column grid; 7+ (max 9 per page) in 4 columns. */
 const cheerCols = (n) => (n >= 7 ? 4 : 3);
-/**
- * QA R29 fit-to-stage (same approach as the lobby): every card must end above the footer (or the stage bottom).
- * Step body[data-density] '' -> compact -> tight while <main> overflows; if tight still overflows, scale <main>
- * (top-centred). Layout px are stage px (the body transform scales the whole 1920x1080 stage), so this is the same
- * at every viewport. Runs synchronously after each render, so no flicker.
- */
 function fitMain(m, foot) {
   const limit = (foot && foot.textContent.trim() ? foot.offsetTop : 1080) - 12;
   m.style.removeProperty('--fit-k'); delete body.dataset.fitScaled;
@@ -42,34 +36,79 @@ function fitMain(m, foot) {
 }
 
 let gameDays = [];
-async function loadGames() { try { gameDays = (await (await fetch('/api/public/game-days')).json()).days || []; } catch {} }
-async function load() { try { const r = await fetch('/api/public/practice'); data = await r.json(); offset = data.serverNow - Date.now(); } catch {} render(); }
+async function loadGames() {
+  try {
+    const r = await fetch('/api/public/game-days');
+    if (r.ok) gameDays = (await r.json()).days || [];
+  } catch {}
+}
+async function load() {
+  try {
+    const r = await fetch('/api/public/practice');
+    if (!r.ok) throw new Error(String(r.status));
+    data = await r.json();
+    offset = data.serverNow - Date.now();
+    body.dataset.conn = 'online';
+  } catch {
+    body.dataset.conn = 'offline';
+  }
+  render();
+}
 function liveHm() {
-  // league-local time from the server's last answer, advanced by local elapsed time (the date rolls on the next poll)
-  const base = toMin(data.now.hm) + Math.floor((Date.now() + offset - data.serverNow) / 60000);
+  // league-local time from the server's last answer, advanced by local elapsed time (clamped to current day if offline across midnight)
+  const elapsedMin = Math.max(0, Math.floor((Date.now() + offset - data.serverNow) / 60000));
+  const base = Math.min(23 * 60 + 59, toMin(data.now.hm) + elapsedMin);
   return `${String(Math.floor(base / 60) % 24).padStart(2, '0')}:${String(base % 60).padStart(2, '0')}`;
 }
 /** Explicit ?day= wins. ?at= alone keeps today and the old window. Otherwise the next day that has this kind's slots. */
 function viewClock() {
-  if (demo) return { dow: demo.dow ?? data.now.dow, hm: demo.hm || liveHm(), mode: undefined };
+  if (demo) {
+    const dow = demo.dow ?? data.now.dow;
+    const date = data.now.date ? addDays(data.now.date, (dow - data.now.dow + 7) % 7) : null;
+    return { dow, hm: demo.hm || liveHm(), mode: undefined, date, isToday: date === data.now.date };
+  }
   const disp = practiceDisplayDay(data, kind, data.now.date, data.now.dow);
   // Future weekday: preview (the clock time is ignored). Today: hold the schedule all day, including after the window.
-  if (disp.over) return { dow: disp.dow, hm: liveHm(), mode: 'over' }; // past the season's last practice: idle
-  if (!disp.today) return { dow: disp.dow, hm: liveHm(), mode: 'future', dated: previewDateLabel(disp.date, data.now.date) };
-  return { dow: disp.dow, hm: liveHm(), mode: 'hold' };
+  if (disp.over) return { dow: disp.dow, hm: liveHm(), mode: 'over', date: disp.date, isToday: disp.today }; // past the season's last practice: idle
+  if (!disp.today) return { dow: disp.dow, hm: liveHm(), mode: 'future', dated: previewDateLabel(disp.date, data.now.date), date: disp.date, isToday: false };
+  return { dow: disp.dow, hm: liveHm(), mode: 'hold', date: disp.date, isToday: true };
 }
 const who = (name, coach, logo) => `${mascotHtml(logo, name)}<div class="team" data-bind="team">${esc(name)}</div><div class="coach" data-bind="coach">${coach ? `Coach ${esc(coach)}` : ''}</div>`;
+const fmtShortDate = (ymd) => {
+  if (!ymd) return '';
+  const [y, m, d] = ymd.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
+};
 
 function render() {
   if (!data) return;
-  const { dow, hm, mode, dated } = viewClock();
-  const plan = planPractice(data, kind, dow, hm, mode);
-  if (dated && plan.mode === 'practice') plan.header = kind === 'cheer' ? `${dated} CHEER` : `${dated} ·`; // N2: 'MON JAN 4 · 5:00 PM'
-  body.dataset.dated = dated && plan.mode === 'practice' ? 'true' : 'false';
-  body.dataset.mode = plan.mode; body.dataset.day = plan.day;
+  const { dow, hm, mode, dated, date, isToday } = viewClock();
   const setup = qs.get('setup'); $('[data-bind="route"]').hidden = setup === '0' || (setup !== '1' && Date.now() - loadedAt > 60000);
   const demoEl = $('[data-bind="demo"]'); demoEl.hidden = !demo; if (demo) demoEl.textContent = `DEMO · ${DAY[dow].toUpperCase()} ${ampm(hm)}`;
   const page = $('[data-bind="page"]'), main = $('main'), foot = $('[data-bind="footer"]');
+
+  // Practice night cancellation (blackout): show clear cancellation banner instead of silently skipping.
+  const blk = blackoutFor(data, date);
+  if (blk) {
+    body.dataset.mode = 'cancelled'; body.dataset.day = DAY[dow]; body.dataset.dated = 'false';
+    $('[data-bind="header"]').textContent = kind === 'cheer' ? 'CHEER PRACTICE CANCELLED' : 'PRACTICE CANCELLED';
+    page.hidden = true;
+    main.className = 'idle'; main.removeAttribute('data-list');
+    const title = isToday ? 'Practice cancelled tonight' : `Practice cancelled · ${fmtShortDate(date)}`;
+    const next = date ? nextEventText(nextEvent({ today: addDays(date, 1), now: '00:00', gameDays, practice: data, kind }), data.now.date || date, !!data.range) : null;
+    setHtml(main, `<div class="idle-card is-cancelled"><div class="idle-title">${esc(title)}</div>${blk.reason ? `<div class="idle-reason">${esc(blk.reason)}</div>` : ''}${next ? `<div class="idle-next" data-bind="next">${esc(next)}</div>` : ''}</div>`);
+    foot.textContent = '';
+    return;
+  }
+
+  const plan = planPractice(data, kind, dow, hm, mode);
+  if (dated && plan.mode === 'practice') {
+    plan.header = kind === 'cheer'
+      ? (plan.cheerTimeLabel ? `${dated} CHEER · ${plan.cheerTimeLabel}` : `${dated} CHEER`)
+      : `${dated} ·`; // N2: 'MON JAN 4 · 5:00 PM'
+  }
+  body.dataset.dated = dated && plan.mode === 'practice' ? 'true' : 'false';
+  body.dataset.mode = plan.mode; body.dataset.day = plan.day;
   if (plan.mode === 'idle') {
     $('[data-bind="header"]').textContent = plan.header; page.hidden = true;
     main.className = 'idle'; main.removeAttribute('data-list');
@@ -83,11 +122,16 @@ function render() {
   if (kind === 'cheer') {
     const i = Math.floor(t / 12) % plan.pages.length;
     $('[data-bind="header"]').textContent = plan.header; page.hidden = false;
-    setHtml(page, `ALL EVENING · <b>${i + 1} of ${plan.pages.length}</b>`);
+    setHtml(page, `${esc(plan.cheerTimeLabel || 'ALL EVENING')} · <b>${i + 1} of ${plan.pages.length}</b>`);
     main.className = 'cheer-grid'; main.dataset.list = 'cheer'; main.dataset.page = String(i + 1);
     main.dataset.cols = String(cheerCols(plan.pages[i].length)); // QA R29 (Sage): 7+ squads -> 4 columns
-    // Even cards = Cheer Primary, odd = Cheer Secondary (the slides alternate; .pink/.teal stay as CSS aliases).
-    setHtml(main, plan.pages[i].map((x, k) => `<div class="card ${k % 2 ? 'secondary' : 'primary'}"><span class="room" data-bind="room">${esc(x.room)}</span>${who(x.squad.name, x.squad.coach, x.squad.logo)}</div>`).join(''));
+    const defS = plan.cheerDefault?.start || '', defE = plan.cheerDefault?.end || '';
+    // Even cards = Cheer Primary, odd = Cheer Secondary. Only squads with exception times show a time badge on their card.
+    setHtml(main, plan.pages[i].map((x, k) => {
+      const hasEx = x.start && x.end && (x.start !== defS || x.end !== defE);
+      const exBadge = hasEx ? `<span class="time-ex" data-bind="time">${esc(timeRangeLabel(x.start, x.end))}</span>` : '';
+      return `<div class="card ${k % 2 ? 'secondary' : 'primary'}"><span class="room" data-bind="room">${esc(x.room)}</span>${exBadge}${who(x.squad.name, x.squad.coach, x.squad.logo)}</div>`;
+    }).join(''));
     setHtml(foot, plan.startsText ? `<b>${esc(plan.startsText)}</b> · find your squad's room` : `Cheer practice: <b>find your squad's room</b> · Basketball on West &amp; East Courts`);
     fitMain(main, foot);
     return;
@@ -103,4 +147,5 @@ function render() {
   setHtml(foot, [plan.startsText && `<b>${esc(plan.startsText)}</b>`, r.state === 'next' ? 'Up next' : nxt ? `Up next: <b>${ampm(nxt.time)}</b>` : 'Last practice slot tonight', 'Cheer squads: see the cheer screen'].filter(Boolean).join(' · '));
   fitMain(main, foot);
 }
+window.addEventListener('online', () => { loadGames().then(load); });
 loadGames().then(load); setInterval(load, 60000); setInterval(loadGames, 5 * 60000); setInterval(render, 1000);

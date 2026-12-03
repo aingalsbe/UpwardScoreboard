@@ -275,7 +275,7 @@ test('DB: importer writes practice_start/end; /api/public/practice + lobby/pract
     // QA R28 N2: a preview in a later week carries the date (lobby style).
     assert.match(((await page.textContent('[data-bind="header"]')) || '').trim(), /^MON JAN 4 · \d{1,2}:00 PM$/);
     await page.goto(base + '/practice/cheer'); await page.waitForTimeout(2500);
-    assert.equal(((await page.textContent('[data-bind="header"]')) || '').trim(), 'MON JAN 4 CHEER');
+    assert.equal(((await page.textContent('[data-bind="header"]')) || '').trim(), 'MON JAN 4 CHEER · 6:00–7:00 PM');
 
     // Fri Mar 5, 2027 (after the last practice): idle, no next practice (next line is the Mar 6 games).
     base = await run('2027-03-05T18:00:00-06:00');

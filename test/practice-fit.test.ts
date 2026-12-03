@@ -85,7 +85,7 @@ test('practice pages fit the stage: every cheer card + room above the footer, 4 
   }
   // Sage's repro: Monday (7 squads) shows all 7 rooms incl. Room 33/35; the 9-squad Tuesday shows all 9.
   const mon = scan.find((x) => x.vp === '1920x1080' && x.url === '/practice/cheer');
-  assert.equal(mon.header.trim(), 'MON JAN 4 CHEER'); assert.equal(mon.cards, 7); assert.ok(mon.rooms.includes('Room 33/35'), mon.rooms.join(','));
+  assert.equal(mon.header.trim(), 'MON JAN 4 CHEER · 6:00–7:00 PM'); assert.equal(mon.cards, 7); assert.ok(mon.rooms.includes('Room 33/35'), mon.rooms.join(','));
   const tue = scan.find((x) => x.vp === '1920x1080' && x.url === '/practice/cheer?day=tue&at=18:00');
   assert.equal(tue.cards, 9);
   if (process.env.FIT_SCAN_OUT_PRACTICE) fs.writeFileSync(process.env.FIT_SCAN_OUT_PRACTICE, JSON.stringify(scan, null, 1));
