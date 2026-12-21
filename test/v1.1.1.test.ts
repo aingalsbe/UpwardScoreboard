@@ -133,7 +133,7 @@ test('v1.1.1 lobby-view & next-event: single-slot & whole-day cancellations, nex
   assert.deepEqual(cheerNext, { type: 'practice', date: '2027-01-18', time: '18:00' }, 'uses cheerStart 18:00');
 });
 
-test('v1.1.1 buzzer: 5-voice arena horn with HP/peaking/LP/compressor and Split TV mutePractice', { skip: noPub }, async () => {
+test('v1.1.1 buzzer: horn fallback with HP/peaking/LP/compressor and Split TV mutePractice', { skip: noPub }, async () => {
   const store = new Map<string, string>();
   const g = globalThis as any;
   g.window = { addEventListener() {}, AudioContext: undefined };
@@ -153,7 +153,8 @@ test('v1.1.1 buzzer: 5-voice arena horn with HP/peaking/LP/compressor and Split 
     createOscillator() { oscCount++; return { type: '', frequency: { value: 0 }, connect() {}, start() {}, stop() {} }; }
   }
   const root = { dataset: {} as any, classList: { list: new Set<string>(), add(c: string) { this.list.add(c); }, remove(c: string) { this.list.delete(c); } } };
-  const b = createBuzzer({ root, AudioCtx: RichCtx });
+  const b = createBuzzer({ root, AudioCtx: RichCtx, fetchClip: async () => ({ ok: false }) });
+  await b.ready;
   assert.equal(b.play(3000), true);
   assert.deepEqual(filters, ['highpass', 'peaking', 'lowpass']);
   assert.equal(compressed, 1, 'uses DynamicsCompressorNode');
@@ -161,7 +162,7 @@ test('v1.1.1 buzzer: 5-voice arena horn with HP/peaking/LP/compressor and Split 
 
   // Split TV East half mutes practice buzzer audio while keeping visual .buzzing pulse
   oscCount = 0;
-  const muted = createBuzzer({ root, AudioCtx: RichCtx, mutePractice: true });
+  const muted = createBuzzer({ root, AudioCtx: RichCtx, mutePractice: true, fetchClip: async () => ({ ok: false }) });
   assert.equal(muted.onMessage({ type: 'buzzer', id: 'p1', reason: 'practice-devo', serverNow: 1000, durationMs: 5000 }, 1050), true);
   assert.equal(oscCount, 0, 'practice audio suppressed on muted Split half');
   assert.equal(root.classList.list.has('buzzing'), true, 'visual pulse still fires');

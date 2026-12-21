@@ -215,9 +215,13 @@ test('court TV buzzer client: 3 s, plays once per id, ignores stale replays; loc
   assert.equal(b.onMessage({ type: 'buzzer', id: 'a', serverNow: now, durationMs: 3000 }, now + 60), false, 'same id never twice');
   assert.equal(b.onMessage({ type: 'buzzer', id: 'old', serverNow: now, durationMs: 3000 }, now + 5000), false, 'stale replay skipped');
   assert.equal(b.onMessage({ type: 'state' }, now), false);
-  assert.ok(started.length >= 3, 'oscillators started');
+  await b.ready;
+  assert.ok(started.length >= 3, 'oscillators started when the recording is unavailable');
   assert.equal(fs.readFileSync(path.join(PUB, 'tv.html'), 'utf8').includes('Tap to enable sound'), true);
   for (const f of ['lobby.html', 'overlay.html', 'score.html']) assert.equal(fs.readFileSync(path.join(PUB, f), 'utf8').includes('sound-gate'), false, `${f}: no buzzer`);
+  assert.ok(fs.existsSync(path.join(PUB, 'court-buzzer.mp3')), 'lightweight court buzzer mp3');
+  assert.ok(fs.existsSync(path.join(PUB, 'court-buzzer.wav')), 'wav fallback clip');
+  assert.ok(fs.statSync(path.join(PUB, 'court-buzzer.mp3')).size < 200_000, 'mp3 stays small for court TVs');
 });
 
 test('screens: no fouls/bonus on score screen and court TV; timeouts + buzzer button marked full-court only', () => {
@@ -381,6 +385,12 @@ test('server: full court rules, manual + auto buzzer to that court TV only, half
   const css = await page('/tv.css'), css2 = await page('/upwardbasketballscores/tv.css');
   assert.equal(css2.status, 200); assert.equal(css2.body, css.body, 'legacy asset path');
   const js2 = await page('/upwardbasketballscores/common.js'); assert.equal(js2.status, 200); assert.ok(js2.body.includes('courtFromPath'));
+  for (const [p, type] of [['/court-buzzer.mp3', /audio\/mpeg/], ['/upwardbasketballscores/court-buzzer.mp3', /audio\/mpeg/], ['/court-buzzer.wav', /audio\/wav/], ['/upwardbasketballscores/court-buzzer.wav', /audio\/wav/]] as const) {
+    const r = await fetch(BASE + p);
+    assert.equal(r.status, 200, p);
+    assert.match(r.headers.get('content-type') || '', type, `${p} content-type`);
+    assert.ok((await r.arrayBuffer()).byteLength > 1000, `${p} body`);
+  }
   const pc = await api('/upwardbasketballscores/api/public/courts'); assert.equal(pc.status, 200); assert.ok(Array.isArray(pc.body)); assert.match(pc.type, /json/);
   for (const p of ['/schedule', '/upwardbasketballscores/schedule', '/nope', '/upwardbasketballscores/nope.js', '/court']) assert.equal((await page(p)).status, 404, p);
   const legacyWs = await open('court=west&role=tv', false, '/upwardbasketballscores/ws');

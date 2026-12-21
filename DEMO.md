@@ -99,7 +99,7 @@ Game rules (2026-10): **6 periods of 6:00 (36-minute game), 3 per half**, halfti
 
 **Release 1 (Aaron, 2026-11-23):** when a period's clock hits 0:00 the court TV buzzes for 3 s and the game moves to the next period by itself (clock reset and stopped; START works right away, also at halftime). When the **final period (P6)** hits 0:00 the game **ends by itself**, even when tied (FINAL, no prompt): the TV buzzes, the score locks and the court goes to Next up. **There is no overtime** (Aaron): Next ▶ is disabled on P6. An admin can still Reopen a game (Admin → game → Reopen) to fix a mistake.
 
-**TV sound:** the demo TV window shows "Tap to enable sound" at the bottom until you click it once. Real court TVs are started with `--autoplay-policy=no-user-gesture-required` so no tap is needed (SETUP.md, "Court TV kiosk + buzzer sound").
+**TV sound:** the demo TV window shows "Tap to enable sound" at the bottom until you click it once. Real court TVs are started with `--autoplay-policy=no-user-gesture-required` so no tap is needed (SETUP.md, "Court TV kiosk + mechanical buzzer sound").
 
 **K–2nd Grade (Pre-K, K, 1st, 2nd in any spelling: "2nd Grade", "Gr 2", "grade-1", "Kindergarten", ...): no score on the TV, overlay or lobby**, only clock, period and possession. The scorekeeper for these games has **no points, fouls or timeouts** (buttons hidden; the server refuses them, even from an old screen); it notes "K–2nd Grade: no score, fouls or timeouts". Undo/Redo still work for clock, period and possession taps; Prev/Next period stay. To demo a score, load a 3rd Grade or older game.
 
