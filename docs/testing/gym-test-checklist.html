@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Gym System &amp; Process Test Checklist — UpwardScoreboard</title>
+  <link rel="stylesheet" href="../user-guides/guide-theme.css">
+  <style>
+    @page {
+      size: letter;
+      margin: 0.36in 0.42in 0.36in 0.42in;
+      @top-left { content: none; }
+      @top-right { content: none; }
+      @bottom-left {
+        content: "UpwardScoreboard v1.1.0 · Gym Dress-Rehearsal Checklist (upward.hipfog.com)";
+        font-family: 'Montserrat', sans-serif;
+        font-size: 7.4pt;
+        color: #64748b;
+      }
+      @bottom-right {
+        content: "Side " counter(page) " of " counter(pages);
+        font-family: 'Montserrat', sans-serif;
+        font-size: 7.4pt;
+        font-weight: 800;
+        color: #132238;
+      }
+    }
+    @page :first { margin-top: 0.36in; }
+
+    body { font-size: 8.6pt; line-height: 1.36; }
+
+    .chk-hero {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border: 2px solid var(--navy);
+      border-top: 6px solid var(--navy);
+      border-radius: 10px;
+      padding: 8px 13px;
+      margin-bottom: 9px;
+      background: #ffffff;
+    }
+    .chk-hero .kicker {
+      font-size: 7.4pt;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+    .chk-hero h1 {
+      margin: 1px 0 0 0;
+      font-size: 15.5pt;
+      font-weight: 900;
+      color: var(--navy);
+      line-height: 1.1;
+    }
+    .signoff {
+      text-align: right;
+      font-size: 8pt;
+      color: var(--ink-2);
+      line-height: 1.6;
+    }
+    .signoff span.line {
+      display: inline-block;
+      border-bottom: 1.2px solid #475569;
+      min-width: 96px;
+      margin-left: 4px;
+    }
+
+    .sec-bar {
+      font-size: 9.4pt;
+      font-weight: 900;
+      color: #ffffff;
+      background: var(--navy);
+      padding: 3.5px 10px;
+      border-radius: 6px;
+      margin: 0 0 6px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .sec-bar span.sub { font-size: 7.6pt; font-weight: 600; color: #fde047; }
+    .sec-bar.green { background: #14532d; }
+    .sec-bar.amber { background: #92400e; }
+
+    .box {
+      border: 1.3px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 7px 10px;
+      margin-bottom: 8px;
+      background: #ffffff;
+    }
+    .box.tint { background: #f8fafc; }
+    .box.blue { background: #eff6ff; border-color: #93c5fd; }
+    .box.red { background: #fef2f2; border: 1.8px solid #ef4444; }
+
+    .checklist { margin: 2px 0 0 0; }
+    .checklist li { padding-left: 20px; margin-bottom: 4.5px; font-size: 8.35pt; line-height: 1.33; }
+    .checklist li:last-child { margin-bottom: 0; }
+    .checklist li::before { width: 12px; height: 12px; top: 1.5px; border-width: 1.6px; }
+
+    .cols-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .cols-2 .box { margin-bottom: 0; }
+
+    table.chk-tbl {
+      margin: 0 0 8px 0;
+      font-size: 8pt;
+    }
+    table.chk-tbl th { padding: 4px 7px; font-size: 7.4pt; }
+    table.chk-tbl td { padding: 4.5px 7px; line-height: 1.3; }
+    .sq {
+      display: inline-block;
+      width: 13px;
+      height: 13px;
+      border: 1.6px solid var(--navy);
+      border-radius: 3px;
+      background: #ffffff;
+      vertical-align: middle;
+    }
+    .setup-strip {
+      background: #fffbeb;
+      border: 1.4px solid #f59e0b;
+      border-radius: 7px;
+      padding: 5.5px 9px;
+      margin-bottom: 6px;
+      font-size: 8pt;
+      color: var(--ink);
+    }
+    .setup-strip strong { color: #78350f; }
+    code { font-size: 7.6pt; padding: 0.5px 4px; }
+  </style>
+</head>
+<body>
+
+<!-- ==================== SIDE 1 (FRONT) ==================== -->
+<div class="chk-hero">
+  <div>
+    <div class="kicker">Upward Basketball and Cheer · Lenexa Baptist Church · Clipboard Sheet</div>
+    <h1>System &amp; Gym Test Checklist</h1>
+  </div>
+  <div class="signoff">
+    <strong>Date:</strong><span class="line"></span><br>
+    <strong>Tester:</strong><span class="line"></span>
+  </div>
+</div>
+
+<div class="sec-bar">
+  <span>1. PRE-FLIGHT &amp; HARDWARE CHECK</span>
+  <span class="sub">Before turning on public displays</span>
+</div>
+<div class="cols-2">
+  <div class="box tint">
+    <ul class="checklist">
+      <li><strong>Site Healthy:</strong> Open <code>upward.hipfog.com/api/health</code> → returns OK (200).</li>
+      <li><strong>Backup Taken:</strong> Saved fresh DB <code>pg_dump</code> + exported <code>schedule.csv</code> from Admin → Import / Export.</li>
+      <li><strong>2027 Data Spot-Check:</strong> Verified Season colors, Teams/logos, Jan 15–16 Schedule, Cheer slots, and Mon–Thu Practice grid.</li>
+    </ul>
+  </div>
+  <div class="box tint">
+    <ul class="checklist">
+      <li><strong>TV Kiosk Shortcuts:</strong> Court TV PCs use <code>--autoplay-policy=no-user-gesture-required</code> + separate <code>--user-data-dir</code>.</li>
+      <li><strong>Gym Speakers:</strong> Court TV volume unmuted and clearly audible across the gym.</li>
+      <li><strong>3 Scorekeeper iPads:</strong> Charged, on gym Wi-Fi, screen sleep off/long, paired with laminated <em>Keeping Score</em> guides.</li>
+    </ul>
+  </div>
+</div>
+
+<div class="sec-bar">
+  <span>2. PRACTICE LOBBY TVs (READ-ONLY · SAFE ANY DAY)</span>
+  <span class="sub">Test on actual hallway TVs in full screen (F11)</span>
+</div>
+<table class="chk-tbl">
+  <thead>
+    <tr>
+      <th style="width: 6%; text-align:center;">OK</th>
+      <th style="width: 39%;">URL to Open (<code>upward.hipfog.com</code>)</th>
+      <th style="width: 55%;">What to Verify</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td style="text-align:center;"><span class="sq"></span></td>
+      <td><code>/practice/basketball</code> <em>(clean URL)</em></td>
+      <td>Before Jan 4: previews <strong>MON JAN 4 · 5:00 PM</strong> with real team logos &amp; coaches; zero clipped cards.</td>
+    </tr>
+    <tr>
+      <td style="text-align:center;"><span class="sq"></span></td>
+      <td><code>/practice/basketball?day=mon&amp;at=17:10</code></td>
+      <td>Shows Mon 5:00 PM 4-court grid (West 1/2, East 1/2), <em>Up next: 6:00 PM</em> footer, <code>DEMO</code> pill.</td>
+    </tr>
+    <tr>
+      <td style="text-align:center;"><span class="sq"></span></td>
+      <td><code>/practice/basketball?day=mon&amp;at=17:30</code></td>
+      <td>Rotates at <strong>:30</strong> to preview the <strong>6:00 PM</strong> court assignments.</td>
+    </tr>
+    <tr>
+      <td style="text-align:center;"><span class="sq"></span></td>
+      <td><code>/practice/basketball?day=mon&amp;at=20:15</code></td>
+      <td>Footer reads <em>Last practice slot tonight</em>.</td>
+    </tr>
+    <tr>
+      <td style="text-align:center;"><span class="sq"></span></td>
+      <td><code>/practice/cheer</code> &amp; <code>?day=mon&amp;at=18:00</code></td>
+      <td>Shows Cheer Primary/Secondary cards, room names, logos/coaches, and 12 s paging (if &gt;1 page).</td>
+    </tr>
+    <tr>
+      <td style="text-align:center;"><span class="sq"></span></td>
+      <td><strong>Reset to clean URLs</strong> <em>(remove <code>?day=...</code>)</em></td>
+      <td>No <code>DEMO</code> pill remains; confirm <strong>no audio</strong> ever plays on Practice or Lobby TVs.</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="sec-bar amber">
+  <span>3. COURT TVs &amp; BUZZERS (THROWAWAY DATE: MAR 13, 2027)</span>
+  <span class="sub">After season ends Mar 6 · Zero conflict!</span>
+</div>
+<div class="setup-strip">
+  <strong>One-Time Setup in Admin → Schedule (Date: 2027-03-13):</strong> Add 3 throwaway games —
+  <strong>T1</strong> (West, 9:00 AM, Kindergarten) ·
+  <strong>T2</strong> (East, 9:00 AM, 3rd–4th Boys) ·
+  <strong>T3</strong> (Full, 10:00 AM, 5th–6th Boys).
+</div>
+<table class="chk-tbl">
+  <thead>
+    <tr>
+      <th style="width: 6%; text-align:center;">OK</th>
+      <th style="width: 28%;">Test</th>
+      <th style="width: 66%;">Steps &amp; Expected Result</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td style="text-align:center;"><span class="sq"></span></td>
+      <td><strong>Audio Unlock on All TVs</strong></td>
+      <td>Open <code>/fullcourt</code>, <code>/westcourt</code>, <code>/eastcourt</code> (and <code>/split</code>). Kiosk TVs show no sound pill; standard browsers hide <em>"🔊 Tap to enable sound"</em> after 1 tap.</td>
+    </tr>
+    <tr>
+      <td style="text-align:center;"><span class="sq"></span></td>
+      <td><strong>Admin Manual Buzzer</strong></td>
+      <td>Admin → Today: click <strong>Start on court</strong> on <strong>T3 (Full)</strong> → click <strong>📣 Buzzer</strong>. <strong>3-second horn</strong> sounds on Full Court TV only.</td>
+    </tr>
+    <tr>
+      <td style="text-align:center;"><span class="sq"></span></td>
+      <td><strong>iPad Manual Buzzer</strong></td>
+      <td>Full Court iPad (<code>/score/full</code>): tap <strong>Resume</strong> → tap <strong>📣 Buzzer</strong>. <strong>3-second horn</strong> sounds on Full Court TV; toast confirms sent.</td>
+    </tr>
+    <tr>
+      <td style="text-align:center;"><span class="sq"></span></td>
+      <td><strong>Auto 0:00 Buzzer (All 3)</strong></td>
+      <td>On <strong>T3 (Full)</strong>, <strong>T1 (West)</strong>, and <strong>T2 (East)</strong>: tap <strong>Set clock…</strong> → <code>00:05</code> → <strong>▶ START</strong>. Clock turns red ≤ 1:00; <strong>3-second buzzer</strong> fires at 0:00; period advances &amp; resets to <code>6:00</code> (stopped).</td>
+    </tr>
+    <tr>
+      <td style="text-align:center;"><span class="sq"></span></td>
+      <td><strong>Gym Audibility Check</strong></td>
+      <td>Walk to far baseline and scorer's table during a buzzer — clearly heard over gym noise with no distortion.</td>
+    </tr>
+  </tbody>
+</table>
+
+<!-- ==================== SIDE 2 (BACK) ==================== -->
+<div class="page-break"></div>
+
+<div class="sec-bar">
+  <span>4. SCOREKEEPER iPADS &amp; GRADE RULES</span>
+  <span class="sub">Have a volunteer test using the 2-page Keeping Score Guide!</span>
+</div>
+<div class="box">
+  <ul class="checklist">
+    <li><strong>Weekly QR Codes &amp; PINs:</strong> In Admin → <strong>Courts</strong>, print this week's QR sheet. Unlock one iPad by QR scan and one by Court PIN. Confirm green <strong>● Online</strong> and <strong>● TV connected</strong> pills.</li>
+    <li><strong>QR Kill-Switch:</strong> Click <strong>New code</strong> on one court → confirm that iPad kicks back to the PIN gate right away, then re-scan the new code. <em>(Optional: test wrong PINs on a phone to see the 30 s lockout timer.)</em></li>
+    <li><strong>K–2nd Grade (T1 West):</strong> Confirm scores, score buttons, timeouts, and buzzer are <strong>hidden</strong> on both iPad &amp; West TV; Clock, Period, and Possession work.</li>
+    <li><strong>3rd–4th Grade (T2 East):</strong> Tap <code>+1/+2/+3</code>, <code>−1 point</code>, <code>Undo</code>, <code>Redo</code>, <code>Possession</code> → updates East TV instantly. Confirm <strong>no fouls, timeouts, or manual buzzer</strong>.</li>
+    <li><strong>5th–6th Full Court (T3 Full):</strong> Tap <strong>Timeout</strong> (stops clock, <code>1 → 0</code>). Advance to <strong>P3</strong>, set <code>00:03</code> → <code>START</code> → at 0:00 TV shows <strong>HALFTIME</strong>, advances to <strong>P4 (6:00 stopped)</strong>, refills timeouts to <strong>1</strong>. Tap <code>START</code> for P4 → banner clears.</li>
+    <li><strong>Final Buzzer / No Overtime (T3 Full):</strong> Set a tied score (e.g. <code>12–12</code>), advance to <strong>P6</strong>, set <code>00:03</code> → <code>START</code> → at 0:00 buzzer fires, game <strong>auto-completes</strong> with <strong>FINAL</strong> (no overtime!), and iPad returns to game list.</li>
+    <li><strong>Wi-Fi Drop Recovery:</strong> Turn iPad <strong>Airplane Mode ON</strong> → see <em>Offline</em> → tap <code>+2</code> twice (amber <em>sending…</em> pill) → turn <strong>Airplane Mode OFF</strong> → taps sync to TV automatically without refreshing!</li>
+  </ul>
+</div>
+
+<div class="sec-bar">
+  <span>5. ADMIN PROCESSES, LOBBY TV &amp; MANDATORY CLEANUP</span>
+  <span class="sub">Don't forget to delete T1, T2, T3 when done!</span>
+</div>
+<div class="cols-2">
+  <div class="box">
+    <ul class="checklist">
+      <li><strong>Shared-Floor Warning:</strong> With T1 active on West, click <em>Start on court</em> on T3 (Full) → Admin asks <em>"Start anyway?"</em>.</li>
+      <li><strong>Reopen Game:</strong> Click <strong>Reopen</strong> on completed T3 → pops back onto Full TV; iPad shows <strong>Resume</strong>.</li>
+      <li><strong>Swap Colors:</strong> Edit T2 → check <strong>Swap colors</strong> → Save → Home/Away colors flip live on East TV.</li>
+    </ul>
+  </div>
+  <div class="box">
+    <ul class="checklist">
+      <li><strong>Reschedule &amp; History:</strong> Click <strong>Reschedule…</strong> on a Scheduled game → move 1 hr later → check conflict/cheer preview, <strong>History</strong>, and <em>"Moved from…"</em> on <code>/lobby?date=2027-03-13</code>.</li>
+      <li><strong>Lobby TV Check:</strong> Check <code>/lobby?day=sat&amp;at=11:00</code> (lockers <code>CH/5</code>, <code>2/3</code>, Cheer <code>1</code>, coaches, logos) &amp; <code>11:18</code> halftime roll-up.</li>
+    </ul>
+  </div>
+</div>
+
+<div class="box red">
+  <ul class="checklist">
+    <li><strong>MANDATORY CLEANUP:</strong> In Admin → <strong>Schedule</strong>, <strong>Delete T1, T2, and T3</strong> (all <code>2027-03-13</code> games). Confirm every Court TV returns to idle / Next Up and clean <code>/lobby</code> shows real 2027 games (starting Fri Jan 15)!</li>
+  </ul>
+</div>
+
+<div class="sec-bar green">
+  <span>6. FIRST PRACTICE NIGHT — MON, JAN 4, 2027 (4:50–6:05 PM)</span>
+  <span class="sub">Live Practice Timers &amp; 5-Second Buzzers</span>
+</div>
+<table class="chk-tbl">
+  <thead>
+    <tr>
+      <th style="width: 6%; text-align:center;">OK</th>
+      <th style="width: 17%;">Time (CT)</th>
+      <th style="width: 77%;">Live Production Check &amp; Expected Result</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td style="text-align:center;"><span class="sq"></span></td>
+      <td><strong>4:50 PM</strong></td>
+      <td>Open Lobby Practice TVs (<code>/practice/basketball</code> &amp; <code>/practice/cheer</code>) → verify Monday 5:00 PM courts &amp; Cheer rooms.</td>
+    </tr>
+    <tr>
+      <td style="text-align:center;"><span class="sq"></span></td>
+      <td><strong>4:55 PM</strong></td>
+      <td>Open all Gym Court TVs → verify idle, volume up, sound unlocked (no <em>"Tap to enable sound"</em> pill).</td>
+    </tr>
+    <tr>
+      <td style="text-align:center;"><span class="sq"></span></td>
+      <td><strong>5:00 PM</strong></td>
+      <td>All idle Court TVs <strong>auto-switch to Practice Mode</strong> (5:00 PM teams + synced <strong>DEVO 25:00</strong> &amp; <strong>PRACTICE ENDS 60:00</strong>). Confirm <strong>Practice clocks</strong> box appears in Admin → <strong>Today</strong>.</td>
+    </tr>
+    <tr>
+      <td style="text-align:center;"><span class="sq"></span></td>
+      <td><strong>5:02 PM</strong></td>
+      <td>Quick 5-second test in Admin → Today: click <strong>⏸ Pause</strong> (all TVs show <code>PAUSED</code> within 2 s) → click <strong>▶ Resume</strong> (clocks resume).</td>
+    </tr>
+    <tr>
+      <td style="text-align:center;"><span class="sq"></span></td>
+      <td><strong>5:25 PM</strong></td>
+      <td><strong>DEVO 5-second buzzer</strong> sounds clearly across all Court TVs; shows <strong>"Devo time!"</strong> (10 s) then <code>00:00</code>.</td>
+    </tr>
+    <tr>
+      <td style="text-align:center;"><span class="sq"></span></td>
+      <td><strong>5:30 PM</strong></td>
+      <td>Hallway <code>/practice/basketball</code> TV rotates automatically to preview <strong>6:00 PM</strong> court assignments.</td>
+    </tr>
+    <tr>
+      <td style="text-align:center;"><span class="sq"></span></td>
+      <td><strong>6:00 PM</strong></td>
+      <td><strong>PRACTICE ENDS 5-second buzzer</strong> fires; all Court TVs auto-reset to fresh <strong>25:00 / 60:00</strong> for 6:00 PM teams (and return to idle after the 9:00 PM final buzzer).</td>
+    </tr>
+  </tbody>
+</table>
+
+</body>
+</html>

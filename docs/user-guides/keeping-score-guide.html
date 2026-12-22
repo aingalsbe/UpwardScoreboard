@@ -1,0 +1,634 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Keeping Score · Easy Guide — Upward Basketball and Cheer</title>
+  <link rel="stylesheet" href="guide-theme.css">
+  <style>
+    @page {
+      size: letter;
+      margin: 0.36in 0.42in 0.36in 0.42in;
+      @top-left { content: none; }
+      @top-right { content: none; }
+      @bottom-left {
+        content: "Upward Basketball and Cheer · Scorer's Table Guide";
+        font-family: 'Montserrat', sans-serif;
+        font-size: 7.8pt;
+        color: #64748b;
+      }
+      @bottom-right {
+        content: "Side " counter(page) " of " counter(pages);
+        font-family: 'Montserrat', sans-serif;
+        font-size: 7.8pt;
+        font-weight: 800;
+        color: #132238;
+      }
+    }
+    @page :first { margin-top: 0.36in; }
+
+    body { font-size: 9.6pt; line-height: 1.38; }
+
+    .easy-hero {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border: 2.5px solid var(--navy);
+      border-top: 7px solid var(--navy);
+      border-radius: 11px;
+      padding: 9px 14px;
+      margin-bottom: 9px;
+      background: #ffffff;
+    }
+    .easy-hero .kicker {
+      font-size: 7.6pt;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 1px;
+    }
+    .easy-hero h1 {
+      margin: 0;
+      font-size: 17pt;
+      font-weight: 900;
+      color: var(--navy);
+      line-height: 1.1;
+    }
+    .easy-hero .badge-box {
+      text-align: right;
+      font-size: 8.2pt;
+      color: var(--ink-2);
+    }
+    .easy-hero .badge {
+      display: inline-block;
+      background: #facc15;
+      color: #0f172a;
+      font-weight: 900;
+      font-size: 8pt;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1.5px solid #0f172a;
+      margin-bottom: 2px;
+    }
+
+    .steps-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 7px;
+      margin-bottom: 9px;
+    }
+    .s-box {
+      border: 1.5px solid var(--border-strong);
+      border-radius: 9px;
+      padding: 6.5px 8px;
+      background: #f8fafc;
+    }
+    .s-box.blue { background: #eff6ff; border-color: #93c5fd; }
+    .s-box.green { background: #f0fdf4; border-color: #86efac; }
+    .s-head {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-bottom: 3px;
+    }
+    .s-num {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--navy);
+      color: #ffffff;
+      font-size: 9.2pt;
+      font-weight: 900;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .s-head b { font-size: 8.8pt; color: var(--navy); line-height: 1.15; }
+    .s-box p { margin: 0; font-size: 8pt; line-height: 1.32; color: var(--ink-2); }
+
+    .sec-bar {
+      font-size: 10pt;
+      font-weight: 900;
+      color: #ffffff;
+      background: var(--navy);
+      padding: 4px 11px;
+      border-radius: 6px;
+      margin: 0 0 7px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .sec-bar span.sub { font-size: 7.9pt; font-weight: 600; color: #fde047; }
+
+    /* Real Pick / Load / Resume Screenshot Strip with Crayon Circles */
+    .open-strip {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1.04fr;
+      gap: 8px;
+      margin-bottom: 9px;
+    }
+    .open-card {
+      border: 1.6px solid var(--border-strong);
+      border-radius: 9px;
+      overflow: hidden;
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+    }
+    .open-card.or-card {
+      border-color: #93c5fd;
+      background: #f5f9ff;
+    }
+    .open-shot {
+      position: relative;
+      background: #0f1320;
+      line-height: 0;
+      aspect-ratio: 560 / 370;
+      overflow: hidden;
+    }
+    .open-shot img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center;
+      display: block;
+    }
+    .open-shot.resume-shot img {
+      object-fit: contain;
+      object-position: center center;
+    }
+    .open-shot svg.crayon {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .open-cap {
+      padding: 5px 8px;
+      font-size: 8pt;
+      line-height: 1.28;
+      color: var(--ink);
+      text-align: center;
+      font-weight: 600;
+      border-top: 1px solid var(--border);
+    }
+    .open-cap b { color: var(--navy); font-weight: 900; }
+    .open-cap .or-tag {
+      display: inline-block;
+      background: #1d4ed8;
+      color: #ffffff;
+      font-size: 7pt;
+      font-weight: 900;
+      padding: 1px 5px;
+      border-radius: 4px;
+      margin-right: 3px;
+      vertical-align: middle;
+    }
+
+    .diagram-box {
+      border: 1.6px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 6px 8px 5px 8px;
+      background: #ffffff;
+      margin-bottom: 7px;
+    }
+    .diagram-box svg { width: 100%; height: auto; display: block; }
+
+    .legend-6 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5.5px 12px;
+    }
+    .leg {
+      display: flex;
+      gap: 7px;
+      align-items: flex-start;
+      font-size: 8.4pt;
+      line-height: 1.3;
+    }
+    .leg-n {
+      flex-shrink: 0;
+      width: 19px;
+      height: 19px;
+      border-radius: 50%;
+      background: #facc15;
+      color: #0f172a;
+      border: 1.6px solid #0f172a;
+      font-size: 8.5pt;
+      font-weight: 900;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 1px;
+    }
+    .leg strong { color: var(--navy); }
+
+    /* Side 2 big friendly cards */
+    .grade-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 9px;
+      margin-bottom: 9px;
+    }
+    .g-card {
+      border: 2px solid var(--border-strong);
+      border-top: 6px solid var(--navy);
+      border-radius: 10px;
+      padding: 9px 11px;
+      background: #ffffff;
+    }
+    .g-card.k2 { border-top-color: #d97706; background: #fffdf5; }
+    .g-card.g34 { border-top-color: #15803d; background: #f6fef9; }
+    .g-card.g56 { border-top-color: #1d4ed8; background: #f5f9ff; }
+    .g-card .g-title { font-size: 10.6pt; font-weight: 900; color: var(--navy); margin-bottom: 2px; }
+    .g-card .g-sub { font-size: 8pt; font-weight: 700; color: var(--muted); text-transform: uppercase; margin-bottom: 6px; }
+    .g-card ul { margin: 0; padding-left: 16px; font-size: 8.8pt; line-height: 1.38; }
+    .g-card li { margin-bottom: 3px; }
+
+    .all-games-bar {
+      background: #f1f5f9;
+      border: 1.5px solid var(--navy);
+      border-radius: 8px;
+      padding: 7px 12px;
+      margin-bottom: 12px;
+      text-align: center;
+      font-size: 9.2pt;
+      font-weight: 700;
+      color: var(--navy);
+    }
+
+    .auto-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 9px;
+      margin-bottom: 12px;
+    }
+    .a-card {
+      border: 1.6px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 9px 10px;
+      background: #ffffff;
+    }
+    .a-card .a-icon {
+      display: inline-block;
+      font-size: 8pt;
+      font-weight: 900;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--navy);
+      color: #ffffff;
+      margin-bottom: 5px;
+    }
+    .a-card.half .a-icon { background: #b45309; }
+    .a-card.end .a-icon { background: #15803d; }
+    .a-card h4 { margin: 0 0 4px 0; font-size: 9.8pt; color: var(--navy); }
+    .a-card p { margin: 0; font-size: 8.7pt; line-height: 1.38; color: var(--ink-2); }
+
+    .oops-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 10px;
+      margin-bottom: 11px;
+    }
+    .oops-box {
+      border: 1.5px solid var(--border-strong);
+      border-radius: 9px;
+      padding: 8px 11px;
+      background: #f8fafc;
+      font-size: 9pt;
+      line-height: 1.38;
+    }
+    .oops-box b.q { display: block; color: var(--navy); font-size: 9.5pt; margin-bottom: 2px; }
+
+    .help-banner {
+      border: 2.5px solid var(--navy);
+      border-left: 9px solid #facc15;
+      background: #fffbeb;
+      border-radius: 10px;
+      padding: 10px 14px;
+    }
+    .help-banner b { font-size: 10.2pt; color: #78350f; display: block; margin-bottom: 2px; }
+    .help-banner p { margin: 0; font-size: 9pt; color: var(--ink); }
+  </style>
+</head>
+<body>
+
+<!-- Shared SVG wax-crayon filter definition -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <filter id="wax-crayon" x="-15%" y="-15%" width="130%" height="130%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.14" numOctaves="4" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="4.2" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>
+</svg>
+
+<!-- ==================== SIDE 1 (FRONT) ==================== -->
+<div class="easy-hero">
+  <div>
+    <div class="kicker">Upward Basketball and Cheer · Lenexa Baptist Church</div>
+    <h1>Keeping Score · Easy Guide</h1>
+  </div>
+  <div class="badge-box">
+    <div class="badge">KEEP AT SCORER'S TABLE</div><br>
+    <strong>Side 1:</strong> Open &amp; Score · <strong>Side 2:</strong> Rules &amp; Fixes
+  </div>
+</div>
+
+<div class="steps-4">
+  <div class="s-box blue">
+    <div class="s-head"><span class="s-num">1</span><b>iPad Is Ready</b></div>
+    <p>Already logged in! See a PIN screen or wrong court? <strong>Visit the Admin Table.</strong></p>
+  </div>
+  <div class="s-box">
+    <div class="s-head"><span class="s-num">2</span><b>Open Game</b></div>
+    <p>Tap your game → tap green <span class="btn-ref primary">Load</span> (or <span class="btn-ref primary">Resume</span> if already up).</p>
+  </div>
+  <div class="s-box green">
+    <div class="s-head"><span class="s-num">3</span><b>Run Clock</b></div>
+    <p>Tap <span class="btn-ref primary">▶ START</span> on the whistle. Tap <span class="btn-ref danger">■ STOP</span> when play stops.</p>
+  </div>
+  <div class="s-box">
+    <div class="s-head"><span class="s-num">4</span><b>Tap Points</b></div>
+    <p>Tap <strong>+1</strong>, <strong>+2</strong>, or <strong>+3</strong> when a team scores! <em>(Hidden for K–2nd!)</em></p>
+  </div>
+</div>
+
+<div class="sec-bar">
+  <span>HOW TO OPEN YOUR GAME (PICK → LOAD, OR RESUME)</span>
+  <span class="sub">Look for the red crayon circles!</span>
+</div>
+
+<div class="open-strip">
+  <!-- 1. Pick your game -->
+  <div class="open-card">
+    <div class="open-shot">
+      <img src="assets/score-picker.png" alt="Pick a game screen on iPad">
+      <svg class="crayon" viewBox="0 0 240 158" preserveAspectRatio="none">
+        <!-- Hand-drawn red crayon circle around the 10:00 AM game card -->
+        <g filter="url(#wax-crayon)" fill="none" stroke-linecap="round">
+          <path d="M16,44 C64,34 190,35 227,45 C237,54 236,84 223,90 C172,97 46,97 13,87 C5,79 7,50 22,42 C70,36 186,38 224,48"
+                stroke="#ff3b30" stroke-width="5.2" opacity="0.93"/>
+          <path d="M14,48 C66,38 184,39 224,49 C232,57 231,80 218,87 C164,93 48,93 16,84 C9,76 11,53 26,46"
+                stroke="#ff6b35" stroke-width="2.3" opacity="0.72"/>
+        </g>
+      </svg>
+    </div>
+    <div class="open-cap"><b>Step A:</b> Tap your game time &amp; teams</div>
+  </div>
+
+  <!-- 2. Tap Load -->
+  <div class="open-card">
+    <div class="open-shot">
+      <img src="assets/score-confirm-load.png" alt="Confirm Load game popup">
+      <svg class="crayon" viewBox="0 0 240 158" preserveAspectRatio="none">
+        <!-- Hand-drawn red crayon circle around green Load button (x:122..212, y:100..131) -->
+        <g filter="url(#wax-crayon)" fill="none" stroke-linecap="round">
+          <path d="M126,101 C152,93 198,94 211,103 C218,110 216,126 205,132 C184,138 142,138 124,130 C116,123 117,108 131,100 C156,95 194,96 208,105"
+                stroke="#ff3b30" stroke-width="5.5" opacity="0.95"/>
+          <path d="M129,104 C154,97 194,98 207,106 C213,112 212,123 201,129 C181,134 145,134 128,127"
+                stroke="#ff6b35" stroke-width="2.4" opacity="0.72"/>
+        </g>
+      </svg>
+    </div>
+    <div class="open-cap"><b>Step B:</b> Tap the green <b>Load</b> button!</div>
+  </div>
+
+  <!-- 3. OR Tap Resume -->
+  <div class="open-card or-card">
+    <div class="open-shot resume-shot">
+      <img src="assets/score-resume.png" alt="Game in progress Resume screen">
+      <svg class="crayon" viewBox="0 0 240 158" preserveAspectRatio="none">
+        <!-- Hand-drawn red crayon circle around big green Resume button (centered in 560x370 box -> y:102..135) -->
+        <g filter="url(#wax-crayon)" fill="none" stroke-linecap="round">
+          <path d="M16,105 C76,97 174,97 224,106 C235,113 234,132 220,138 C168,144 66,144 16,136 C6,129 8,111 22,104 C82,99 172,99 220,108"
+                stroke="#ff3b30" stroke-width="5.5" opacity="0.95"/>
+          <path d="M20,108 C78,100 171,100 218,109 C229,115 228,129 215,135 C164,141 70,141 20,133"
+                stroke="#ff6b35" stroke-width="2.4" opacity="0.72"/>
+        </g>
+      </svg>
+    </div>
+    <div class="open-cap"><span class="or-tag">OR</span>Already started? Just tap <b>Resume</b>!</div>
+  </div>
+</div>
+
+<div class="sec-bar">
+  <span>THE SCORING SCREEN (JUST 6 BUTTONS TO KNOW!)</span>
+  <span class="sub">Landscape iPad View</span>
+</div>
+
+<div class="diagram-box">
+  <svg viewBox="0 0 760 336" xmlns="http://www.w3.org/2000/svg" font-family="Montserrat, Arial, sans-serif">
+    <!-- Outer iPad bezel -->
+    <rect x="4" y="4" width="752" height="328" rx="13" fill="#0f1320" stroke="#1e293b" stroke-width="2.5"/>
+
+    <!-- Header bar -->
+    <rect x="14" y="12" width="732" height="32" rx="7" fill="#171c2e" stroke="#2c3554"/>
+    <text x="26" y="32" fill="#ffffff" font-size="11.2" font-weight="800">🏀 5th–6th Grade Boys · Mustangs vs Jaguars · Full Court</text>
+    <rect x="530" y="17" width="72" height="21" rx="10.5" fill="#14532d" stroke="#22c55e"/>
+    <text x="566" y="31" fill="#bbf7d0" font-size="9.2" font-weight="700" text-anchor="middle">● Online</text>
+    <rect x="608" y="17" width="128" height="21" rx="10.5" fill="#14532d" stroke="#22c55e"/>
+    <text x="672" y="31" fill="#bbf7d0" font-size="9.2" font-weight="700" text-anchor="middle">● TV connected</text>
+
+    <!-- HOME PANEL -->
+    <rect x="14" y="51" width="234" height="230" rx="9" fill="#171c2e" stroke="#FFCC22" stroke-width="2.4"/>
+    <rect x="24" y="60" width="38" height="19" rx="4" fill="#FFCC22"/>
+    <text x="43" y="73" fill="#0f172a" font-size="9.2" font-weight="900" text-anchor="middle">MST</text>
+    <text x="69" y="74" fill="#ffffff" font-size="12.5" font-weight="800">Mustangs</text>
+    <rect x="192" y="60" width="46" height="19" rx="4" fill="#334155"/>
+    <text x="215" y="73" fill="#fde047" font-size="8.2" font-weight="800" text-anchor="middle">HOME</text>
+    <text x="131" y="135" fill="#ffffff" font-size="50" font-weight="900" text-anchor="middle">28</text>
+    <rect x="24" y="152" width="66" height="50" rx="7" fill="#26314f" stroke="#64748b"/>
+    <text x="57" y="184" fill="#ffffff" font-size="19" font-weight="800" text-anchor="middle">+1</text>
+    <rect x="98" y="152" width="66" height="50" rx="7" fill="#26314f" stroke="#64748b"/>
+    <text x="131" y="184" fill="#ffffff" font-size="19" font-weight="800" text-anchor="middle">+2</text>
+    <rect x="172" y="152" width="66" height="50" rx="7" fill="#26314f" stroke="#64748b"/>
+    <text x="205" y="184" fill="#ffffff" font-size="19" font-weight="800" text-anchor="middle">+3</text>
+    <rect x="24" y="211" width="110" height="59" rx="7" fill="#1e293b" stroke="#64748b" stroke-dasharray="3,2"/>
+    <text x="79" y="235" fill="#fde047" font-size="10.8" font-weight="800" text-anchor="middle">Timeout</text>
+    <text x="79" y="250" fill="#cbd5e1" font-size="8.2" text-anchor="middle">1 left this half</text>
+    <text x="79" y="262" fill="#94a3b8" font-size="7.3" text-anchor="middle">(Full Court only)</text>
+    <rect x="142" y="211" width="96" height="59" rx="7" fill="#262d45" stroke="#64748b"/>
+    <text x="190" y="245" fill="#e2e8f0" font-size="11.2" font-weight="700" text-anchor="middle">−1 point</text>
+
+    <!-- CENTER CLOCK PANEL -->
+    <rect x="258" y="51" width="244" height="230" rx="9" fill="#171c2e" stroke="#475569" stroke-width="1.5"/>
+    <text x="380" y="95" fill="#ffffff" font-size="38" font-weight="900" text-anchor="middle">04:32</text>
+    <rect x="270" y="104" width="220" height="33" rx="7" fill="#16a34a"/>
+    <text x="380" y="125" fill="#ffffff" font-size="12.5" font-weight="900" text-anchor="middle">▶ START CLOCK / ■ STOP</text>
+    <rect x="270" y="143" width="68" height="23" rx="5" fill="#262d45" stroke="#475569"/>
+    <text x="304" y="158.5" fill="#e2e8f0" font-size="9.2" font-weight="700" text-anchor="middle">−1 s</text>
+    <rect x="344" y="143" width="68" height="23" rx="5" fill="#262d45" stroke="#475569"/>
+    <text x="378" y="158.5" fill="#e2e8f0" font-size="9.2" font-weight="700" text-anchor="middle">+1 s</text>
+    <rect x="418" y="143" width="72" height="23" rx="5" fill="#262d45" stroke="#475569"/>
+    <text x="454" y="158.5" fill="#e2e8f0" font-size="8.8" font-weight="700" text-anchor="middle">Set clock…</text>
+    <text x="380" y="182" fill="#fde047" font-size="10.6" font-weight="800" text-anchor="middle">1st Half · P2 of 6</text>
+    <rect x="270" y="188" width="106" height="23" rx="5" fill="#262d45" stroke="#475569"/>
+    <text x="323" y="203.5" fill="#e2e8f0" font-size="9.2" font-weight="700" text-anchor="middle">◀ Prev</text>
+    <rect x="384" y="188" width="106" height="23" rx="5" fill="#262d45" stroke="#475569"/>
+    <text x="437" y="203.5" fill="#e2e8f0" font-size="9.2" font-weight="700" text-anchor="middle">Next ▶</text>
+    <rect x="270" y="216" width="220" height="25" rx="5" fill="#262d45" stroke="#475569"/>
+    <text x="380" y="232.5" fill="#ffffff" font-size="9.8" font-weight="700" text-anchor="middle">Possession ⇄  (◀ Mustangs)</text>
+    <rect x="270" y="246" width="220" height="28" rx="6" fill="#7c2d12" stroke="#f97316" stroke-dasharray="3,2"/>
+    <text x="374" y="264" fill="#ffedd5" font-size="10" font-weight="800" text-anchor="middle">📣 Buzzer (Full Court · 3s horn)</text>
+
+    <!-- AWAY PANEL -->
+    <rect x="512" y="51" width="234" height="230" rx="9" fill="#171c2e" stroke="#991b1b" stroke-width="2.4"/>
+    <rect x="522" y="60" width="38" height="19" rx="4" fill="#800000"/>
+    <text x="541" y="73" fill="#ffffff" font-size="9.2" font-weight="900" text-anchor="middle">JAG</text>
+    <text x="567" y="74" fill="#ffffff" font-size="12.5" font-weight="800">Jaguars</text>
+    <rect x="690" y="60" width="46" height="19" rx="4" fill="#334155"/>
+    <text x="713" y="73" fill="#cbd5e1" font-size="8.2" font-weight="800" text-anchor="middle">AWAY</text>
+    <text x="629" y="135" fill="#ffffff" font-size="50" font-weight="900" text-anchor="middle">24</text>
+    <rect x="522" y="152" width="66" height="50" rx="7" fill="#26314f" stroke="#64748b"/>
+    <text x="555" y="184" fill="#ffffff" font-size="19" font-weight="800" text-anchor="middle">+1</text>
+    <rect x="596" y="152" width="66" height="50" rx="7" fill="#26314f" stroke="#64748b"/>
+    <text x="629" y="184" fill="#ffffff" font-size="19" font-weight="800" text-anchor="middle">+2</text>
+    <rect x="670" y="152" width="66" height="50" rx="7" fill="#26314f" stroke="#64748b"/>
+    <text x="703" y="184" fill="#ffffff" font-size="19" font-weight="800" text-anchor="middle">+3</text>
+    <rect x="522" y="211" width="110" height="59" rx="7" fill="#1e293b" stroke="#64748b" stroke-dasharray="3,2"/>
+    <text x="577" y="235" fill="#fde047" font-size="10.8" font-weight="800" text-anchor="middle">Timeout</text>
+    <text x="577" y="250" fill="#cbd5e1" font-size="8.2" text-anchor="middle">1 left this half</text>
+    <text x="577" y="262" fill="#94a3b8" font-size="7.3" text-anchor="middle">(Full Court only)</text>
+    <rect x="640" y="211" width="96" height="59" rx="7" fill="#262d45" stroke="#64748b"/>
+    <text x="688" y="245" fill="#e2e8f0" font-size="11.2" font-weight="700" text-anchor="middle">−1 point</text>
+
+    <!-- FOOTER BAR -->
+    <rect x="14" y="288" width="186" height="35" rx="7" fill="#262d45" stroke="#64748b"/>
+    <text x="107" y="305" fill="#ffffff" font-size="11" font-weight="800" text-anchor="middle">↶ Undo</text>
+    <text x="107" y="317" fill="#94a3b8" font-size="7.8" text-anchor="middle">last: Home +2</text>
+
+    <rect x="208" y="288" width="130" height="35" rx="7" fill="#262d45" stroke="#475569"/>
+    <text x="273" y="309.5" fill="#e2e8f0" font-size="10.6" font-weight="700" text-anchor="middle">↷ Redo</text>
+
+    <rect x="346" y="288" width="194" height="35" rx="7" fill="#262d45" stroke="#475569"/>
+    <text x="443" y="309.5" fill="#e2e8f0" font-size="10.2" font-weight="700" text-anchor="middle">Show "Halftime"</text>
+
+    <rect x="548" y="288" width="198" height="35" rx="7" fill="#7f1d1d" stroke="#ef4444"/>
+    <text x="647" y="309.5" fill="#ffffff" font-size="10.6" font-weight="800" text-anchor="middle">Complete game</text>
+
+    <!-- 6 BIG CLEAR CALLOUT BADGES -->
+    <circle cx="272" cy="105" r="12" fill="#facc15" stroke="#0f172a" stroke-width="2.2"/>
+    <text x="272" y="109.5" fill="#0f172a" font-size="12" font-weight="900" text-anchor="middle">1</text>
+
+    <circle cx="26" cy="154" r="12" fill="#facc15" stroke="#0f172a" stroke-width="2.2"/>
+    <text x="26" y="158.5" fill="#0f172a" font-size="12" font-weight="900" text-anchor="middle">2</text>
+
+    <circle cx="489" cy="143" r="12" fill="#facc15" stroke="#0f172a" stroke-width="2.2"/>
+    <text x="489" y="147.5" fill="#0f172a" font-size="12" font-weight="900" text-anchor="middle">3</text>
+
+    <circle cx="272" cy="228" r="12" fill="#facc15" stroke="#0f172a" stroke-width="2.2"/>
+    <text x="272" y="232.5" fill="#0f172a" font-size="12" font-weight="900" text-anchor="middle">4</text>
+
+    <circle cx="489" cy="249" r="12" fill="#facc15" stroke="#0f172a" stroke-width="2.2"/>
+    <text x="489" y="253.5" fill="#0f172a" font-size="12" font-weight="900" text-anchor="middle">5</text>
+
+    <circle cx="26" cy="290" r="12" fill="#facc15" stroke="#0f172a" stroke-width="2.2"/>
+    <text x="26" y="294.5" fill="#0f172a" font-size="12" font-weight="900" text-anchor="middle">6</text>
+  </svg>
+</div>
+
+<div class="legend-6">
+  <div class="leg"><span class="leg-n">1</span><div><strong>Start / Stop Clock:</strong> Big green/red button. Turns <strong>red under 1:00</strong> and buzzes at 0:00.</div></div>
+  <div class="leg"><span class="leg-n">4</span><div><strong>Possession &amp; Period:</strong> Tap <strong>Possession ⇄</strong> on jump balls. Periods move up by themselves at 0:00!</div></div>
+  <div class="leg"><span class="leg-n">2</span><div><strong>Score (+1, +2, +3):</strong> Tap for Home (light) or Away (dark). Use <strong>−1 point</strong> to fix a mistake.</div></div>
+  <div class="leg"><span class="leg-n">5</span><div><strong>Timeout &amp; Buzzer (Full Court only):</strong> Timeout stops clock. Buzzer honks the court TV horn!</div></div>
+  <div class="leg"><span class="leg-n">3</span><div><strong>Fix the Clock:</strong> Tap <strong>−1 s</strong> or <strong>+1 s</strong> to nudge time, or <strong>Set clock…</strong> to type a time.</div></div>
+  <div class="leg"><span class="leg-n">6</span><div><strong>Undo:</strong> Made a mistake? Tap <strong>↶ Undo</strong> at bottom-left to take back your last tap!</div></div>
+</div>
+
+<!-- ==================== SIDE 2 (BACK) ==================== -->
+<div class="page-break"></div>
+
+<div class="sec-bar">
+  <span>WHICH GRADE ARE YOU SCORING?</span>
+  <span class="sub">The iPad automatically shows only the buttons you need</span>
+</div>
+
+<div class="grade-3">
+  <div class="g-card k2">
+    <div class="g-title">K – 2nd Grade</div>
+    <div class="g-sub">West / East Courts</div>
+    <ul>
+      <li><strong>No score kept!</strong> (Score buttons are hidden.)</li>
+      <li>Just run the <strong>Clock</strong>, <strong>Period</strong>, and <strong>Possession</strong>.</li>
+    </ul>
+  </div>
+  <div class="g-card g34">
+    <div class="g-title">3rd – 4th Grade</div>
+    <div class="g-sub">West / East Courts</div>
+    <ul>
+      <li>Keep <strong>Score</strong> (+1, +2, +3), <strong>Clock</strong>, <strong>Period</strong>, and <strong>Possession</strong>.</li>
+      <li>No fouls and no timeouts.</li>
+    </ul>
+  </div>
+  <div class="g-card g56">
+    <div class="g-title">5th – 6th Grade</div>
+    <div class="g-sub">Full Court</div>
+    <ul>
+      <li>Keep <strong>Score</strong>, <strong>Clock</strong>, <strong>Period</strong>, and <strong>Possession</strong>.</li>
+      <li><strong>1 Timeout</strong> per team each half + <strong>📣 Buzzer</strong> button!</li>
+    </ul>
+  </div>
+</div>
+
+<div class="all-games-bar">
+  EVERY GAME: &nbsp; 6 Periods (6 minutes each) &nbsp;·&nbsp; Halftime after Period 3 &nbsp;·&nbsp; No Fouls &nbsp;·&nbsp; No Overtime
+</div>
+
+<div class="sec-bar">
+  <span>THE IPAD DOES THE HARD WORK FOR YOU!</span>
+  <span class="sub">What happens when the clock hits 0:00</span>
+</div>
+
+<div class="auto-3">
+  <div class="a-card">
+    <div class="a-icon">PERIODS 1, 2, 4, 5</div>
+    <h4>Next Period Starts Ready</h4>
+    <p>At <strong>0:00</strong>, the TV buzzes, the period moves up by itself, and the clock resets to <strong>6:00 (stopped)</strong>.<br><br>Just tap <span class="btn-ref primary">▶ START CLOCK</span> when the ref blows the whistle!</p>
+  </div>
+  <div class="a-card half">
+    <div class="a-icon">AFTER PERIOD 3</div>
+    <h4>Halftime Happens Automatically</h4>
+    <p>At <strong>0:00</strong>, the TV shows <strong>HALFTIME</strong>, sets Period 4 to <strong>6:00 (stopped)</strong>, and refills Full Court timeouts to <strong>1</strong>.<br><br>Tap <span class="btn-ref primary">▶ START CLOCK</span> when the 2nd half starts!</p>
+  </div>
+  <div class="a-card end">
+    <div class="a-icon">AFTER PERIOD 6</div>
+    <h4>Game Finishes by Itself</h4>
+    <p>At <strong>0:00</strong>, the final buzzer sounds and the game <strong>locks automatically</strong> (even if tied — no overtime!).<br><br><em>Only tap <strong>Complete game</strong> if ending a game early.</em></p>
+  </div>
+</div>
+
+<div class="sec-bar">
+  <span>OOPS! HOW DO I FIX IT?</span>
+  <span class="sub">Don't worry — you can't break it!</span>
+</div>
+
+<div class="oops-grid">
+  <div class="oops-box">
+    <b class="q">Tapped the wrong points or wrong team?</b>
+    Tap <span class="btn-ref">↶ Undo</span> (bottom-left) — or tap <span class="btn-ref">−1 point</span> on that team. Easy!
+  </div>
+  <div class="oops-box">
+    <b class="q">Tapped "Next ▶" period too soon?</b>
+    Tap <span class="btn-ref">◀ Prev</span> right away! It brings back the clock and timeouts you had.
+  </div>
+  <div class="oops-box">
+    <b class="q">Top-right says "Offline"?</b>
+    Keep scoring! Your taps are saved and catch up when Wi-Fi returns. <strong>Don't close or refresh the iPad.</strong>
+  </div>
+  <div class="oops-box">
+    <b class="q">Accidentally ended the game early?</b>
+    No problem — the score is safe! Walk over to the <strong>Admin Table</strong> and we'll reopen it in one click.
+  </div>
+</div>
+
+<div class="help-banner">
+  <b>Need Anything at All? Walk Over to the Admin Table!</b>
+  <p>If the iPad asks for a PIN, shows the wrong court, is missing your game, or the Court TV has no sound, just flag down the <strong>Admin Table</strong> — we'll get you set up in seconds. Thank you for volunteering!</p>
+</div>
+
+</body>
+</html>
