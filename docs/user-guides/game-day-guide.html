@@ -6,7 +6,7 @@
   <link rel="stylesheet" href="guide-theme.css">
   <style>
     @page {
-      margin: 0.50in 0.50in 0.50in 0.50in;
+      margin: 0.48in 0.50in 0.48in 0.50in;
       @top-left {
         content: "UPWARDSCOREBOARD · ADMIN GAME DAY GUIDE";
         font-family: 'Montserrat', sans-serif;
@@ -16,43 +16,43 @@
         letter-spacing: 0.04em;
       }
     }
-    @page :first { margin-top: 0.42in; @top-left { content: none; } }
+    @page :first { margin-top: 0.40in; @top-left { content: none; } }
 
-    body { font-size: 9.8pt; line-height: 1.44; }
-    h2 { margin: 14px 0 7px 0; font-size: 13pt; }
-    h3 { margin: 10px 0 5px 0; font-size: 10.4pt; }
-    table { font-size: 8.8pt; margin: 6px 0 10px 0; }
-    th, td { padding: 6px 8px; }
-    .url { font-size: 8.1pt; }
+    body { font-size: 9.5pt; line-height: 1.42; }
+    h2 { margin: 13px 0 6px 0; font-size: 12.6pt; }
+    h3 { margin: 9px 0 4px 0; font-size: 10pt; }
+    table { font-size: 8.5pt; margin: 5px 0 9px 0; }
+    th, td { padding: 5.5px 7.5px; }
+    .url { font-size: 7.9pt; }
 
     .locker-bar {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 8px;
-      margin: 8px 0 12px 0;
+      margin: 7px 0 10px 0;
       break-inside: avoid;
     }
     .locker-pill {
       border: 1.8px solid var(--navy);
       border-radius: 8px;
-      padding: 7px 8px;
+      padding: 6px 8px;
       text-align: center;
       background: #f8fafc;
     }
-    .locker-pill .ct { font-size: 7.8pt; font-weight: 800; text-transform: uppercase; color: var(--muted); }
-    .locker-pill .rm { font-size: 10pt; font-weight: 900; color: var(--navy); margin-top: 2px; }
+    .locker-pill .ct { font-size: 7.6pt; font-weight: 800; text-transform: uppercase; color: var(--muted); }
+    .locker-pill .rm { font-size: 9.6pt; font-weight: 900; color: var(--navy); margin-top: 2px; }
 
     .big-steps {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin: 6px 0 10px 0;
+      gap: 9px;
+      margin: 6px 0 9px 0;
     }
     .big-step {
       border: 1.6px solid var(--border-strong);
       border-top: 5px solid var(--navy);
       border-radius: 10px;
-      padding: 10px 12px;
+      padding: 9px 11px;
       background: #ffffff;
       break-inside: avoid;
     }
@@ -60,8 +60,8 @@
     .big-step.amber { border-top-color: var(--accent-border); }
     .big-step.blue { border-top-color: var(--blue); }
     .big-step h4 {
-      margin: 0 0 6px 0;
-      font-size: 10.2pt;
+      margin: 0 0 5px 0;
+      font-size: 9.8pt;
       font-weight: 900;
       color: var(--navy);
       display: flex;
@@ -72,12 +72,12 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 22px;
-      height: 22px;
+      width: 21px;
+      height: 21px;
       border-radius: 50%;
       background: var(--navy);
       color: #ffffff;
-      font-size: 9.5pt;
+      font-size: 9pt;
       font-weight: 900;
       flex-shrink: 0;
     }
@@ -85,46 +85,46 @@
     .decision-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin: 8px 0 12px 0;
+      gap: 9px;
+      margin: 7px 0 10px 0;
     }
     .decision-card {
       border: 2px solid var(--border-strong);
       border-top: 6px solid var(--navy);
       border-radius: 10px;
-      padding: 10px 12px;
+      padding: 9px 11px;
       background: #ffffff;
       break-inside: avoid;
     }
+    .decision-card.cancel { border-top-color: var(--red); background: #fffafa; }
     .decision-card.resched { border-top-color: var(--blue); background: #f8fbff; }
-    .decision-card.del { border-top-color: var(--red); background: #fffafa; }
-    .decision-card h4 { margin: 0 0 6px 0; font-size: 10.2pt; font-weight: 900; color: var(--navy); }
-    .decision-card ol, .decision-card ul { margin: 0; padding-left: 18px; font-size: 9pt; }
-    .decision-card li { margin-bottom: 4px; }
+    .decision-card h4 { margin: 0 0 5px 0; font-size: 9.8pt; font-weight: 900; color: var(--navy); }
+    .decision-card ol, .decision-card ul { margin: 0; padding-left: 17px; font-size: 8.6pt; }
+    .decision-card li { margin-bottom: 3.5px; }
 
     .flow-wrap {
       border: 1.5px solid var(--border-strong);
       border-radius: 10px;
       padding: 8px 10px;
       background: #f8fafc;
-      margin: 8px 0 10px 0;
+      margin: 7px 0 9px 0;
       break-inside: avoid;
     }
 
     .tech-box {
       border: 1.5px dashed #94a3b8;
       border-radius: 9px;
-      padding: 9px 12px;
+      padding: 8px 11px;
       background: #f8fafc;
-      margin: 10px 0 6px 0;
+      margin: 8px 0 6px 0;
       break-inside: avoid;
-      font-size: 8.4pt;
+      font-size: 8.2pt;
     }
     .tech-box .t-head {
       font-weight: 800;
-      font-size: 9pt;
+      font-size: 8.8pt;
       color: var(--navy);
-      margin-bottom: 4px;
+      margin-bottom: 3px;
     }
   </style>
 </head>
@@ -134,10 +134,11 @@
 <div class="hero print-hero">
   <div class="hero-kicker">Upward Basketball and Cheer · Lenexa Baptist Church · Keep Printed at Admin Table</div>
   <h1>Admin Game Day Guide</h1>
-  <p class="subtitle">Simple, step-by-step playbook for setting up TVs and scorekeeper iPads, starting games, cancelling or moving games, and fixing hiccups fast.</p>
+  <p class="subtitle">Simple, step-by-step playbook for setting up TVs and scorekeeper iPads, testing buzzers, starting games, cancelling or moving games, and fixing hiccups fast.</p>
   <div class="hero-meta">
+    <span><strong>Venue Hub (All Links):</strong> https://upward.hipfog.com/</span>
     <span><strong>Admin Page:</strong> https://upward.hipfog.com/admin</span>
-    <span><strong>All Times:</strong> Central Time</span>
+    <span><strong>Version:</strong> v1.1.1</span>
   </div>
 </div>
 
@@ -151,6 +152,11 @@
     </tr>
   </thead>
   <tbody>
+    <tr>
+      <td><strong>Venue Hub (Quick Menu)</strong></td>
+      <td><span class="url">https://upward.hipfog.com/</span></td>
+      <td>1-click launchpad for every screen!</td>
+    </tr>
     <tr>
       <td><strong>Admin Table Laptop</strong></td>
       <td><span class="url">https://upward.hipfog.com/admin</span></td>
@@ -166,7 +172,7 @@
       <td><span class="url">https://upward.hipfog.com/fullcourt</span><br>
           <span class="url">https://upward.hipfog.com/westcourt</span><br>
           <span class="url">https://upward.hipfog.com/eastcourt</span></td>
-      <td>Make full screen (<code>F11</code>) &amp; tap for sound!</td>
+      <td>Full screen (<code>F11</code>) &amp; tap for sound!</td>
     </tr>
     <tr>
       <td><strong>Split TV (West + East)</strong></td>
@@ -207,11 +213,11 @@
     </ul>
   </div>
   <div class="big-step amber">
-    <h4><span class="step-dot">2</span> Turn On Gym Court TVs</h4>
+    <h4><span class="step-dot">2</span> Turn On &amp; Test Gym Court TVs</h4>
     <ul class="checklist">
-      <li>Open each TV's link (<code>/fullcourt</code>, <code>/westcourt</code>, <code>/eastcourt</code>, or <code>/split</code>).</li>
-      <li>Press <strong>F11</strong> for full screen.</li>
-      <li><strong>IMPORTANT:</strong> Click or tap <strong>"🔊 Tap to enable sound"</strong> at the bottom so the buzzer works!</li>
+      <li>Open each TV's link (<code>/fullcourt</code>, <code>/westcourt</code>, <code>/eastcourt</code>, or <code>/split</code>) and press <strong>F11</strong>.</li>
+      <li><strong>IMPORTANT:</strong> If you see <strong>"🔊 Tap to enable sound"</strong>, tap/click it once!</li>
+      <li>In Admin → <strong>Today</strong>, click <span class="btn-ref">🔔 Test Buzzer</span> on each court card to hear the arena horn!</li>
     </ul>
   </div>
   <div class="big-step blue">
@@ -219,7 +225,7 @@
     <ul class="checklist">
       <li>Open <code>upward.hipfog.com/lobby</code> and press <strong>F11</strong> for full screen.</li>
       <li>That's it! It shows today's live games, upcoming games, locker rooms, coaches, and cheer squads automatically.</li>
-      <li><em>Tip:</em> To preview another day, add <code>?day=fri</code> or <code>?day=sat</code> to the link.</li>
+      <li><em>Tip:</em> To preview another day, add <code style="white-space:nowrap;">?day=fri</code> or <code style="white-space:nowrap;">?day=sat</code> to the link.</li>
     </ul>
   </div>
   <div class="big-step green">
@@ -233,7 +239,6 @@
 </div>
 
 <!-- ==================== PAGE 2 ==================== -->
-
 
 <h2><span class="sec-num">3</span> Running Games from Admin → Today</h2>
 
@@ -253,7 +258,7 @@
     <rect x="194" y="6" width="166" height="22" rx="7" fill="#15803d"/>
     <text x="277" y="21" fill="#ffffff" font-size="9" font-weight="900" text-anchor="middle">2. GAME IS LIVE</text>
     <text x="277" y="45" fill="#0f172a" font-size="9" font-weight="800" text-anchor="middle">Volunteer runs the iPad</text>
-    <text x="277" y="60" fill="#334155" font-size="8.4" text-anchor="middle">Watch live score in Admin</text>
+    <text x="277" y="60" fill="#334155" font-size="8.4" text-anchor="middle">Live clock &amp; TV count in Admin</text>
     <text x="277" y="74" fill="#15803d" font-size="8" font-weight="700" text-anchor="middle">📣 Buzzer button (Full Court)</text>
 
     <path d="M364 44 L380 44" stroke="#132238" stroke-width="2.2" marker-end="url(#arr2)"/>
@@ -277,15 +282,15 @@
 </div>
 
 <ul>
-  <li><strong>Starting a game:</strong> Either you click <span class="btn-ref primary">Start on court</span> in Admin → <strong>Today</strong>, OR the volunteer taps the game on their iPad. You don't need to refresh any TV!</li>
-  <li><strong>Shared floor pop-up:</strong> Full Court uses the same gym floor as West &amp; East. If a West/East game is still open when you start a Full Court game (or vice versa), the screen asks <em>"Start anyway?"</em> — finish the old game first, or click OK if you meant to switch.</li>
-  <li><strong>Sounding the horn (Full Court only):</strong> Click the orange <span class="btn-ref">📣 Buzzer</span> button on the Full Court card anytime to honk the 3-second buzzer on the TV.</li>
-  <li><strong>Practice Nights (Mon–Thu):</strong> Court TVs automatically show the <strong>DEVO (25:00)</strong> and <strong>PRACTICE ENDS (60:00)</strong> countdowns and buzz for 5 seconds at 0:00. A <strong>Practice clocks</strong> box pops up at the top of Admin → <strong>Today</strong> if you ever need to click <span class="btn-ref">⏸ Pause</span>, <span class="btn-ref">▶ Resume</span>, or <span class="btn-ref">↺ Restart</span>.</li>
+  <li><strong>Starting a game:</strong> Click <span class="btn-ref primary">Start on court</span> in Admin → <strong>Today</strong>, OR let the volunteer tap the game on their iPad. Each court card shows live clock, period, and connected <code>TV</code> / <code>Bench</code> chips!</li>
+  <li><strong>Shared floor pop-up:</strong> Full Court uses the same floor as West &amp; East. If an overlapping game is still open, Admin asks <em>"Start anyway?"</em> — finish the old game first, or click OK to switch.</li>
+  <li><strong>Testing or sounding the horn:</strong> Click <span class="btn-ref">🔔 Test Buzzer</span> on any idle court card to test TV speakers (or <span class="btn-ref">📣 Buzzer</span> during an active Full Court game).</li>
+  <li><strong>Practice Nights (Mon–Thu):</strong> Idle Court TVs automatically show <strong>DEVO (25:00)</strong> and <strong>PRACTICE ENDS (60:00)</strong> with 5-second buzzers (Split TV deduplicates automatically!). Admin → <strong>Today</strong> shows the <strong>Practice clocks</strong> box with connected TV count, <span class="btn-ref">📣 Test Buzzer</span>, <span class="btn-ref">⏸ Pause</span> / <span class="btn-ref">▶ Resume</span>, and <span class="btn-ref">↺ Restart</span>.</li>
 </ul>
 
 <div class="tech-box">
   <div class="t-head">Optional Tech Helper: Auto-Sound Windows TV Shortcuts &amp; Live-Stream Overlays</div>
-  <p style="margin-bottom:5px;">On dedicated Windows TV computers, use this shortcut target so the buzzer works automatically without tapping <em>"Tap to enable sound"</em> (change <code>westcourt</code>/<code>west</code> for <code>eastcourt</code>, <code>fullcourt</code>, or <code>split</code>; press <strong>Alt + F4</strong> to exit):</p>
+  <p style="margin-bottom:4px;">On dedicated Windows TV computers, use this shortcut target so the buzzer works automatically without tapping <em>"Tap to enable sound"</em> (change <code>westcourt</code>/<code>west</code> for <code>eastcourt</code>, <code>fullcourt</code>, or <code>split</code>; press <strong>Alt + F4</strong> to exit):</p>
   <div class="code-block"><strong>Edge:</strong> "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --kiosk "https://upward.hipfog.com/westcourt" --edge-kiosk-type=fullscreen --autoplay-policy=no-user-gesture-required --user-data-dir="C:\ScoreboardTV\edge-west" --no-first-run
 <strong>Chrome:</strong> "C:\Program Files\Google\Chrome\Application\chrome.exe" --kiosk --autoplay-policy=no-user-gesture-required --user-data-dir="C:\ScoreboardTV\chrome-west" --no-first-run "https://upward.hipfog.com/westcourt"</div>
   <p style="margin:0;"><strong>Live-Streaming in OBS?</strong> Add a Browser Source for <code>https://upward.hipfog.com/fullcourt/overlay</code> (or <code>westcourt</code> / <code>eastcourt</code>) for a transparent scorebug with no audio.</p>
@@ -294,32 +299,32 @@
 <!-- ==================== PAGE 3 ==================== -->
 <div class="page-break"></div>
 
-<h2><span class="sec-num">4</span> Cancelling, Moving &amp; Quick Game Changes</h2>
+<h2><span class="sec-num">4</span> 1-Click Cancellations, Rescheduling &amp; Quick Tweaks</h2>
 
-<div class="callout warn">
-  <div class="callout-title">Good to Know: There Is No "Cancel" Button</div>
-  <p>A game is either <strong>Scheduled</strong>, <strong>Active</strong>, or <strong>Complete</strong>. So if a game won't be played today, just pick one of the two easy choices below:</p>
+<div class="callout tip" style="margin-top:4px;">
+  <div class="callout-title">New in v1.1.1: 1-Click Cancel &amp; Restore (No Deleting Needed!)</div>
+  <p>You can now cancel a single game, an entire snowed-out game day, or a practice night in one click — Lobby and Practice TVs show a clear cancellation banner automatically, and you can click <strong>Restore</strong> anytime!</p>
 </div>
 
 <div class="decision-grid">
-  <div class="decision-card resched">
-    <h4>Moving It to Another Weekend?<br>Click <span class="btn-ref">Reschedule…</span></h4>
-    <ol>
-      <li>Find the game in <strong>Today</strong> or <strong>Schedule</strong> and click <strong>Reschedule…</strong></li>
-      <li>Pick the new <strong>Friday or Saturday</strong> date and time (between <strong>8 AM and 9 PM</strong>).</li>
-      <li>Add a quick note if you want (like <em>"Snow day"</em>).</li>
-      <li>Make sure it says <strong>"No conflicts"</strong> and click <span class="btn-ref primary">Reschedule</span>!</li>
-    </ol>
-    <p style="margin-top:6px;font-size:8.4pt;"><em>The Lobby TV automatically shows <strong>"Moved from…"</strong> so parents don't get confused!</em></p>
+  <div class="decision-card cancel">
+    <h4>Cancelling Games (Weather / Forfeit)</h4>
+    <ul>
+      <li><strong>Cancel 1 Game:</strong> Click <span class="btn-ref danger">Cancel</span> next to the game in <strong>Today</strong> or <strong>Schedule</strong> and type an optional reason (like <em>"Weather"</em>). Lobby TV shows <strong>✕ CANCELLED</strong> and iPads can't load it.</li>
+      <li><strong>Cancel a Whole Game Day:</strong> Click <span class="btn-ref danger">Cancel all …</span> above the games list! Lobby TV switches to a big <strong>GAMES CANCELLED</strong> banner.</li>
+      <li><strong>Changed your mind?</strong> Click <strong>Restore</strong> (or <strong>Restore … cancelled</strong>) to put games right back!</li>
+      <li><strong>Cancel a Practice Night:</strong> Open <strong>Practice (Mon–Thu)</strong> → use <em>Cancel a practice night</em> at the top (silences gym practice clocks &amp; buzzers and shows <strong>PRACTICE CANCELLED</strong> on Practice TVs).</li>
+    </ul>
   </div>
-  <div class="decision-card del">
-    <h4>Cancelled for Good?<br>Click <span class="btn-ref danger">Delete</span></h4>
+  <div class="decision-card resched">
+    <h4>Moving a Game to Another Weekend</h4>
     <ol>
-      <li>Find the game in <strong>Today</strong> or <strong>Schedule</strong>.</li>
-      <li>Click <strong>Delete</strong> and click <strong>OK</strong>.</li>
-      <li>It disappears right away from the Lobby TV and the iPads!</li>
+      <li>Find the scheduled game in <strong>Today</strong> or <strong>Schedule</strong> and click <span class="btn-ref">Reschedule…</span></li>
+      <li>Pick the new <strong>Friday or Saturday</strong> date and time (<strong>8 AM – 9 PM</strong>).</li>
+      <li>Add an optional reason (like <em>"Gym double-booked"</em>).</li>
+      <li>Confirm <strong>"No conflicts"</strong> and click <span class="btn-ref primary">Reschedule</span>!</li>
     </ol>
-    <p style="margin-top:8px;font-size:8.5pt;background:#fef2f2;padding:6px 8px;border-radius:6px;border:1px solid #fecaca;"><strong>Snow / Weather Tip:</strong> Deleting lots of games? Go to <strong>Import / Export</strong> and click <strong>Export schedule.csv</strong> first so you have a backup saved!</p>
+    <p style="margin-top:6px;font-size:8.3pt;"><em>Lobby TV automatically adds a <strong>"Moved from…"</strong> tag so parents don't get confused! (Only use <strong>Delete</strong> to remove a duplicate or typo game permanently.)</em></p>
   </div>
 </div>
 
@@ -335,7 +340,7 @@
   </div>
   <div class="card">
     <h4>Change Cheer Squad?</h4>
-    <p>Click the <strong>Cheer</strong> tab → pick today's date → choose the squad (or <em>— none —</em>) for that hour → click <span class="btn-ref primary">Save</span>.</p>
+    <p>Click the <strong>Cheer</strong> tab → pick the game date → choose the squad (or <em>— none —</em>) for that hour → click <span class="btn-ref primary">Save</span> (or <strong>Save all hours</strong>).</p>
   </div>
 </div>
 
@@ -362,24 +367,24 @@
       <td>Just wait for the 30-second timer to finish, then scan the QR code or type the right PIN.</td>
     </tr>
     <tr>
-      <td><strong>Gym Court TV has NO buzzer sound at 0:00</strong></td>
-      <td>1) Check the TV volume isn't muted.<br>2) Click or tap <strong>"🔊 Tap to enable sound"</strong> at the bottom of the TV screen.</td>
+      <td><strong>Gym Court TV has NO buzzer sound</strong></td>
+      <td>1) Check TV volume isn't muted. 2) Click <strong>"🔊 Tap to enable sound"</strong> at the bottom of the TV screen. 3) Click <span class="btn-ref">🔔 Test Buzzer</span> in Admin → Today to confirm!</td>
     </tr>
     <tr>
       <td><strong>iPad says "○ No TV connected"</strong></td>
-      <td>Check that the Court TV is open to the matching court link (like <code>/westcourt</code>) and connected to Wi-Fi. Refresh the TV if needed, then tap sound again.</td>
+      <td>Check that the Court TV is open to the matching court link (like <code>/westcourt</code>) and on Wi-Fi. Refresh the TV if needed, then tap sound again.</td>
     </tr>
     <tr>
       <td><strong>iPad says "Offline" or "taps sending…"</strong></td>
       <td>Tell the volunteer: <strong>Keep scoring and DO NOT close or refresh the iPad!</strong> It saves every tap and catches up as soon as Wi-Fi comes back.</td>
     </tr>
     <tr>
-      <td><strong>Volunteer ended a game early by mistake</strong></td>
-      <td>Go to Admin → <strong>Today</strong> and click <span class="btn-ref">Reopen</span> on that game. Tell the volunteer to tap <strong>Resume</strong> on the iPad.</td>
+      <td><strong>Yellow warning banner: "Another scorekeeper is connected"</strong></td>
+      <td>Close the extra phone/iPad tab. If someone else scanned a QR code by mistake, go to <strong>Courts</strong> and click <strong>New code</strong> for that court to sign out old scans.</td>
     </tr>
     <tr>
-      <td><strong>Two devices are scoring the same court</strong></td>
-      <td>Close the extra phone/iPad. If someone else scanned a QR code by mistake, go to <strong>Courts</strong> and click <strong>New code</strong> for that court to kick off old scans.</td>
+      <td><strong>Volunteer ended a game early by mistake</strong></td>
+      <td>Go to Admin → <strong>Today</strong> and click <span class="btn-ref">Reopen</span> on that game. Tell the volunteer to tap <strong>Resume</strong> on the iPad.</td>
     </tr>
     <tr>
       <td><strong>Lobby TV is showing the wrong day</strong></td>
@@ -388,7 +393,7 @@
   </tbody>
 </table>
 
-<div class="callout tip" style="margin-top:14px;">
+<div class="callout tip" style="margin-top:12px;">
   <div class="callout-title">End-of-Day Wrap-Up (2 Minutes)</div>
   <ul class="checklist" style="margin:4px 0 0 0;">
     <li>Check Admin → <strong>Today</strong> to make sure all finished games say <strong>Complete</strong>.</li>

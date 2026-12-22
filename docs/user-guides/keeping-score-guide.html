@@ -11,7 +11,7 @@
       @top-left { content: none; }
       @top-right { content: none; }
       @bottom-left {
-        content: "Upward Basketball and Cheer · Scorer's Table Guide";
+        content: "Upward Basketball and Cheer · Scorer's Table Guide (v1.1.1)";
         font-family: 'Montserrat', sans-serif;
         font-size: 7.8pt;
         color: #64748b;
@@ -252,9 +252,9 @@
       border: 1.5px solid var(--navy);
       border-radius: 8px;
       padding: 7px 12px;
-      margin-bottom: 12px;
+      margin-bottom: 11px;
       text-align: center;
-      font-size: 9.2pt;
+      font-size: 9.1pt;
       font-weight: 700;
       color: var(--navy);
     }
@@ -263,7 +263,7 @@
       display: grid;
       grid-template-columns: 1fr 1fr 1fr;
       gap: 9px;
-      margin-bottom: 12px;
+      margin-bottom: 11px;
     }
     .a-card {
       border: 1.6px solid var(--border-strong);
@@ -273,7 +273,7 @@
     }
     .a-card .a-icon {
       display: inline-block;
-      font-size: 8pt;
+      font-size: 7.8pt;
       font-weight: 900;
       padding: 2px 8px;
       border-radius: 999px;
@@ -283,34 +283,34 @@
     }
     .a-card.half .a-icon { background: #b45309; }
     .a-card.end .a-icon { background: #15803d; }
-    .a-card h4 { margin: 0 0 4px 0; font-size: 9.8pt; color: var(--navy); }
-    .a-card p { margin: 0; font-size: 8.7pt; line-height: 1.38; color: var(--ink-2); }
+    .a-card h4 { margin: 0 0 4px 0; font-size: 9.6pt; color: var(--navy); }
+    .a-card p { margin: 0; font-size: 8.6pt; line-height: 1.36; color: var(--ink-2); }
 
     .oops-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 8px 10px;
-      margin-bottom: 11px;
+      margin-bottom: 10px;
     }
     .oops-box {
       border: 1.5px solid var(--border-strong);
       border-radius: 9px;
-      padding: 8px 11px;
+      padding: 7.5px 10px;
       background: #f8fafc;
-      font-size: 9pt;
-      line-height: 1.38;
+      font-size: 8.7pt;
+      line-height: 1.36;
     }
-    .oops-box b.q { display: block; color: var(--navy); font-size: 9.5pt; margin-bottom: 2px; }
+    .oops-box b.q { display: block; color: var(--navy); font-size: 9.2pt; margin-bottom: 2px; }
 
     .help-banner {
       border: 2.5px solid var(--navy);
       border-left: 9px solid #facc15;
       background: #fffbeb;
       border-radius: 10px;
-      padding: 10px 14px;
+      padding: 9px 13px;
     }
-    .help-banner b { font-size: 10.2pt; color: #78350f; display: block; margin-bottom: 2px; }
-    .help-banner p { margin: 0; font-size: 9pt; color: var(--ink); }
+    .help-banner b { font-size: 10pt; color: #78350f; display: block; margin-bottom: 2px; }
+    .help-banner p { margin: 0; font-size: 8.8pt; color: var(--ink); }
   </style>
 </head>
 <body>
@@ -367,11 +367,10 @@
     <div class="open-shot">
       <img src="assets/score-picker.png" alt="Pick a game screen on iPad">
       <svg class="crayon" viewBox="0 0 240 158" preserveAspectRatio="none">
-        <!-- Hand-drawn red crayon circle around the 10:00 AM game card -->
-        <g filter="url(#wax-crayon)" fill="none" stroke-linecap="round">
-          <path d="M16,44 C64,34 190,35 227,45 C237,54 236,84 223,90 C172,97 46,97 13,87 C5,79 7,50 22,42 C70,36 186,38 224,48"
+        <g transform="translate(0, 9)" filter="url(#wax-crayon)" fill="none" stroke-linecap="round">
+          <path d="M12,42 C64,33 190,34 229,43 C238,52 237,83 224,90 C172,97 46,97 12,87 C4,79 6,49 20,41 C70,35 186,37 225,46"
                 stroke="#ff3b30" stroke-width="5.2" opacity="0.93"/>
-          <path d="M14,48 C66,38 184,39 224,49 C232,57 231,80 218,87 C164,93 48,93 16,84 C9,76 11,53 26,46"
+          <path d="M11,46 C66,37 184,38 225,47 C233,55 232,79 219,86 C164,93 48,93 15,84 C8,76 10,52 25,45"
                 stroke="#ff6b35" stroke-width="2.3" opacity="0.72"/>
         </g>
       </svg>
@@ -384,11 +383,10 @@
     <div class="open-shot">
       <img src="assets/score-confirm-load.png" alt="Confirm Load game popup">
       <svg class="crayon" viewBox="0 0 240 158" preserveAspectRatio="none">
-        <!-- Hand-drawn red crayon circle around green Load button (x:122..212, y:100..131) -->
-        <g filter="url(#wax-crayon)" fill="none" stroke-linecap="round">
-          <path d="M126,101 C152,93 198,94 211,103 C218,110 216,126 205,132 C184,138 142,138 124,130 C116,123 117,108 131,100 C156,95 194,96 208,105"
+        <g transform="translate(3, -3)" filter="url(#wax-crayon)" fill="none" stroke-linecap="round">
+          <path d="M124,101 C152,93 198,94 212,103 C219,110 217,126 206,132 C184,138 142,138 122,130 C115,123 116,108 130,100 C156,95 194,96 209,105"
                 stroke="#ff3b30" stroke-width="5.5" opacity="0.95"/>
-          <path d="M129,104 C154,97 194,98 207,106 C213,112 212,123 201,129 C181,134 145,134 128,127"
+          <path d="M128,104 C154,97 194,98 208,106 C214,112 213,123 202,129 C181,134 145,134 127,127"
                 stroke="#ff6b35" stroke-width="2.4" opacity="0.72"/>
         </g>
       </svg>
@@ -401,8 +399,7 @@
     <div class="open-shot resume-shot">
       <img src="assets/score-resume.png" alt="Game in progress Resume screen">
       <svg class="crayon" viewBox="0 0 240 158" preserveAspectRatio="none">
-        <!-- Hand-drawn red crayon circle around big green Resume button (centered in 560x370 box -> y:102..135) -->
-        <g filter="url(#wax-crayon)" fill="none" stroke-linecap="round">
+        <g transform="translate(0, 6)" filter="url(#wax-crayon)" fill="none" stroke-linecap="round">
           <path d="M16,105 C76,97 174,97 224,106 C235,113 234,132 220,138 C168,144 66,144 16,136 C6,129 8,111 22,104 C82,99 172,99 220,108"
                 stroke="#ff3b30" stroke-width="5.5" opacity="0.95"/>
           <path d="M20,108 C78,100 171,100 218,109 C229,115 228,129 215,135 C164,141 70,141 20,133"
@@ -416,117 +413,121 @@
 
 <div class="sec-bar">
   <span>THE SCORING SCREEN (JUST 6 BUTTONS TO KNOW!)</span>
-  <span class="sub">Landscape iPad View</span>
+  <span class="sub">Zero-Scroll Landscape iPad View (v1.1.1)</span>
 </div>
 
 <div class="diagram-box">
-  <svg viewBox="0 0 760 336" xmlns="http://www.w3.org/2000/svg" font-family="Montserrat, Arial, sans-serif">
+  <svg viewBox="0 0 760 330" xmlns="http://www.w3.org/2000/svg" font-family="Montserrat, Arial, sans-serif">
     <!-- Outer iPad bezel -->
-    <rect x="4" y="4" width="752" height="328" rx="13" fill="#0f1320" stroke="#1e293b" stroke-width="2.5"/>
+    <rect x="4" y="4" width="752" height="322" rx="13" fill="#0f1320" stroke="#1e293b" stroke-width="2.5"/>
 
-    <!-- Header bar -->
+    <!-- Header bar (v1.1.1: Online, TV connected, Back to games) -->
     <rect x="14" y="12" width="732" height="32" rx="7" fill="#171c2e" stroke="#2c3554"/>
-    <text x="26" y="32" fill="#ffffff" font-size="11.2" font-weight="800">🏀 5th–6th Grade Boys · Mustangs vs Jaguars · Full Court</text>
-    <rect x="530" y="17" width="72" height="21" rx="10.5" fill="#14532d" stroke="#22c55e"/>
-    <text x="566" y="31" fill="#bbf7d0" font-size="9.2" font-weight="700" text-anchor="middle">● Online</text>
-    <rect x="608" y="17" width="128" height="21" rx="10.5" fill="#14532d" stroke="#22c55e"/>
-    <text x="672" y="31" fill="#bbf7d0" font-size="9.2" font-weight="700" text-anchor="middle">● TV connected</text>
+    <text x="24" y="32" fill="#ffffff" font-size="11" font-weight="800">🏀 5th–6th Grade Boys · Mustangs vs Jaguars · Full</text>
+    <rect x="444" y="17" width="66" height="21" rx="10.5" fill="#14532d" stroke="#22c55e"/>
+    <text x="477" y="31" fill="#bbf7d0" font-size="8.8" font-weight="700" text-anchor="middle">● Online</text>
+    <rect x="515" y="17" width="114" height="21" rx="10.5" fill="#14532d" stroke="#22c55e"/>
+    <text x="572" y="31" fill="#bbf7d0" font-size="8.8" font-weight="700" text-anchor="middle">● TV connected</text>
+    <rect x="634" y="17" width="104" height="21" rx="6" fill="#262d45" stroke="#475569"/>
+    <text x="686" y="31" fill="#e2e8f0" font-size="8.3" font-weight="700" text-anchor="middle">← Back to games</text>
 
     <!-- HOME PANEL -->
-    <rect x="14" y="51" width="234" height="230" rx="9" fill="#171c2e" stroke="#FFCC22" stroke-width="2.4"/>
+    <rect x="14" y="51" width="234" height="222" rx="9" fill="#171c2e" stroke="#FFCC22" stroke-width="2.4"/>
     <rect x="24" y="60" width="38" height="19" rx="4" fill="#FFCC22"/>
     <text x="43" y="73" fill="#0f172a" font-size="9.2" font-weight="900" text-anchor="middle">MST</text>
     <text x="69" y="74" fill="#ffffff" font-size="12.5" font-weight="800">Mustangs</text>
     <rect x="192" y="60" width="46" height="19" rx="4" fill="#334155"/>
     <text x="215" y="73" fill="#fde047" font-size="8.2" font-weight="800" text-anchor="middle">HOME</text>
-    <text x="131" y="135" fill="#ffffff" font-size="50" font-weight="900" text-anchor="middle">28</text>
-    <rect x="24" y="152" width="66" height="50" rx="7" fill="#26314f" stroke="#64748b"/>
-    <text x="57" y="184" fill="#ffffff" font-size="19" font-weight="800" text-anchor="middle">+1</text>
-    <rect x="98" y="152" width="66" height="50" rx="7" fill="#26314f" stroke="#64748b"/>
-    <text x="131" y="184" fill="#ffffff" font-size="19" font-weight="800" text-anchor="middle">+2</text>
-    <rect x="172" y="152" width="66" height="50" rx="7" fill="#26314f" stroke="#64748b"/>
-    <text x="205" y="184" fill="#ffffff" font-size="19" font-weight="800" text-anchor="middle">+3</text>
-    <rect x="24" y="211" width="110" height="59" rx="7" fill="#1e293b" stroke="#64748b" stroke-dasharray="3,2"/>
-    <text x="79" y="235" fill="#fde047" font-size="10.8" font-weight="800" text-anchor="middle">Timeout</text>
-    <text x="79" y="250" fill="#cbd5e1" font-size="8.2" text-anchor="middle">1 left this half</text>
-    <text x="79" y="262" fill="#94a3b8" font-size="7.3" text-anchor="middle">(Full Court only)</text>
-    <rect x="142" y="211" width="96" height="59" rx="7" fill="#262d45" stroke="#64748b"/>
-    <text x="190" y="245" fill="#e2e8f0" font-size="11.2" font-weight="700" text-anchor="middle">−1 point</text>
+    <text x="131" y="133" fill="#ffffff" font-size="50" font-weight="900" text-anchor="middle">28</text>
+    <rect x="24" y="149" width="66" height="49" rx="7" fill="#26314f" stroke="#64748b"/>
+    <text x="57" y="180" fill="#ffffff" font-size="19" font-weight="800" text-anchor="middle">+1</text>
+    <rect x="98" y="149" width="66" height="49" rx="7" fill="#26314f" stroke="#64748b"/>
+    <text x="131" y="180" fill="#ffffff" font-size="19" font-weight="800" text-anchor="middle">+2</text>
+    <rect x="172" y="149" width="66" height="49" rx="7" fill="#26314f" stroke="#64748b"/>
+    <text x="205" y="180" fill="#ffffff" font-size="19" font-weight="800" text-anchor="middle">+3</text>
+    <rect x="24" y="206" width="110" height="58" rx="7" fill="#1e293b" stroke="#64748b" stroke-dasharray="3,2"/>
+    <text x="79" y="230" fill="#fde047" font-size="10.6" font-weight="800" text-anchor="middle">Timeout</text>
+    <text x="79" y="245" fill="#cbd5e1" font-size="8.2" text-anchor="middle">1 left this half</text>
+    <text x="79" y="257" fill="#94a3b8" font-size="7.2" text-anchor="middle">(Full Court only)</text>
+    <rect x="142" y="206" width="96" height="58" rx="7" fill="#262d45" stroke="#64748b"/>
+    <text x="190" y="239" fill="#e2e8f0" font-size="11.2" font-weight="700" text-anchor="middle">−1 point</text>
 
-    <!-- CENTER CLOCK PANEL -->
-    <rect x="258" y="51" width="244" height="230" rx="9" fill="#171c2e" stroke="#475569" stroke-width="1.5"/>
-    <text x="380" y="95" fill="#ffffff" font-size="38" font-weight="900" text-anchor="middle">04:32</text>
-    <rect x="270" y="104" width="220" height="33" rx="7" fill="#16a34a"/>
-    <text x="380" y="125" fill="#ffffff" font-size="12.5" font-weight="900" text-anchor="middle">▶ START CLOCK / ■ STOP</text>
-    <rect x="270" y="143" width="68" height="23" rx="5" fill="#262d45" stroke="#475569"/>
-    <text x="304" y="158.5" fill="#e2e8f0" font-size="9.2" font-weight="700" text-anchor="middle">−1 s</text>
-    <rect x="344" y="143" width="68" height="23" rx="5" fill="#262d45" stroke="#475569"/>
-    <text x="378" y="158.5" fill="#e2e8f0" font-size="9.2" font-weight="700" text-anchor="middle">+1 s</text>
-    <rect x="418" y="143" width="72" height="23" rx="5" fill="#262d45" stroke="#475569"/>
-    <text x="454" y="158.5" fill="#e2e8f0" font-size="8.8" font-weight="700" text-anchor="middle">Set clock…</text>
-    <text x="380" y="182" fill="#fde047" font-size="10.6" font-weight="800" text-anchor="middle">1st Half · P2 of 6</text>
-    <rect x="270" y="188" width="106" height="23" rx="5" fill="#262d45" stroke="#475569"/>
-    <text x="323" y="203.5" fill="#e2e8f0" font-size="9.2" font-weight="700" text-anchor="middle">◀ Prev</text>
-    <rect x="384" y="188" width="106" height="23" rx="5" fill="#262d45" stroke="#475569"/>
-    <text x="437" y="203.5" fill="#e2e8f0" font-size="9.2" font-weight="700" text-anchor="middle">Next ▶</text>
-    <rect x="270" y="216" width="220" height="25" rx="5" fill="#262d45" stroke="#475569"/>
-    <text x="380" y="232.5" fill="#ffffff" font-size="9.8" font-weight="700" text-anchor="middle">Possession ⇄  (◀ Mustangs)</text>
-    <rect x="270" y="246" width="220" height="28" rx="6" fill="#7c2d12" stroke="#f97316" stroke-dasharray="3,2"/>
-    <text x="374" y="264" fill="#ffedd5" font-size="10" font-weight="800" text-anchor="middle">📣 Buzzer (Full Court · 3s horn)</text>
+    <!-- CENTER CLOCK PANEL (v1.1.1: Buzzer moved cleanly to footer!) -->
+    <rect x="258" y="51" width="244" height="222" rx="9" fill="#171c2e" stroke="#475569" stroke-width="1.5"/>
+    <text x="380" y="98" fill="#ffffff" font-size="40" font-weight="900" text-anchor="middle">04:32</text>
+    <rect x="270" y="109" width="220" height="36" rx="7" fill="#16a34a"/>
+    <text x="380" y="131.5" fill="#ffffff" font-size="13" font-weight="900" text-anchor="middle">▶ START CLOCK / ■ STOP</text>
+    <rect x="270" y="152" width="68" height="24" rx="5" fill="#262d45" stroke="#475569"/>
+    <text x="304" y="168" fill="#e2e8f0" font-size="9.4" font-weight="700" text-anchor="middle">−1 s</text>
+    <rect x="344" y="152" width="68" height="24" rx="5" fill="#262d45" stroke="#475569"/>
+    <text x="378" y="168" fill="#e2e8f0" font-size="9.4" font-weight="700" text-anchor="middle">+1 s</text>
+    <rect x="418" y="152" width="72" height="24" rx="5" fill="#262d45" stroke="#475569"/>
+    <text x="454" y="168" fill="#e2e8f0" font-size="8.8" font-weight="700" text-anchor="middle">Set clock…</text>
+    <text x="380" y="194" fill="#fde047" font-size="11" font-weight="800" text-anchor="middle">1st Half · P2 of 6</text>
+    <rect x="270" y="201" width="106" height="25" rx="5" fill="#262d45" stroke="#475569"/>
+    <text x="323" y="217.5" fill="#e2e8f0" font-size="9.4" font-weight="700" text-anchor="middle">◀ Prev</text>
+    <rect x="384" y="201" width="106" height="25" rx="5" fill="#262d45" stroke="#475569"/>
+    <text x="437" y="217.5" fill="#e2e8f0" font-size="9.4" font-weight="700" text-anchor="middle">Next ▶</text>
+    <rect x="270" y="233" width="220" height="30" rx="6" fill="#262d45" stroke="#475569"/>
+    <text x="380" y="252" fill="#ffffff" font-size="10.2" font-weight="700" text-anchor="middle">Possession ⇄  (◀ Mustangs)</text>
 
     <!-- AWAY PANEL -->
-    <rect x="512" y="51" width="234" height="230" rx="9" fill="#171c2e" stroke="#991b1b" stroke-width="2.4"/>
+    <rect x="512" y="51" width="234" height="222" rx="9" fill="#171c2e" stroke="#991b1b" stroke-width="2.4"/>
     <rect x="522" y="60" width="38" height="19" rx="4" fill="#800000"/>
     <text x="541" y="73" fill="#ffffff" font-size="9.2" font-weight="900" text-anchor="middle">JAG</text>
     <text x="567" y="74" fill="#ffffff" font-size="12.5" font-weight="800">Jaguars</text>
     <rect x="690" y="60" width="46" height="19" rx="4" fill="#334155"/>
     <text x="713" y="73" fill="#cbd5e1" font-size="8.2" font-weight="800" text-anchor="middle">AWAY</text>
-    <text x="629" y="135" fill="#ffffff" font-size="50" font-weight="900" text-anchor="middle">24</text>
-    <rect x="522" y="152" width="66" height="50" rx="7" fill="#26314f" stroke="#64748b"/>
-    <text x="555" y="184" fill="#ffffff" font-size="19" font-weight="800" text-anchor="middle">+1</text>
-    <rect x="596" y="152" width="66" height="50" rx="7" fill="#26314f" stroke="#64748b"/>
-    <text x="629" y="184" fill="#ffffff" font-size="19" font-weight="800" text-anchor="middle">+2</text>
-    <rect x="670" y="152" width="66" height="50" rx="7" fill="#26314f" stroke="#64748b"/>
-    <text x="703" y="184" fill="#ffffff" font-size="19" font-weight="800" text-anchor="middle">+3</text>
-    <rect x="522" y="211" width="110" height="59" rx="7" fill="#1e293b" stroke="#64748b" stroke-dasharray="3,2"/>
-    <text x="577" y="235" fill="#fde047" font-size="10.8" font-weight="800" text-anchor="middle">Timeout</text>
-    <text x="577" y="250" fill="#cbd5e1" font-size="8.2" text-anchor="middle">1 left this half</text>
-    <text x="577" y="262" fill="#94a3b8" font-size="7.3" text-anchor="middle">(Full Court only)</text>
-    <rect x="640" y="211" width="96" height="59" rx="7" fill="#262d45" stroke="#64748b"/>
-    <text x="688" y="245" fill="#e2e8f0" font-size="11.2" font-weight="700" text-anchor="middle">−1 point</text>
+    <text x="629" y="133" fill="#ffffff" font-size="50" font-weight="900" text-anchor="middle">24</text>
+    <rect x="522" y="149" width="66" height="49" rx="7" fill="#26314f" stroke="#64748b"/>
+    <text x="555" y="180" fill="#ffffff" font-size="19" font-weight="800" text-anchor="middle">+1</text>
+    <rect x="596" y="149" width="66" height="49" rx="7" fill="#26314f" stroke="#64748b"/>
+    <text x="629" y="180" fill="#ffffff" font-size="19" font-weight="800" text-anchor="middle">+2</text>
+    <rect x="670" y="149" width="66" height="49" rx="7" fill="#26314f" stroke="#64748b"/>
+    <text x="703" y="180" fill="#ffffff" font-size="19" font-weight="800" text-anchor="middle">+3</text>
+    <rect x="522" y="206" width="110" height="58" rx="7" fill="#1e293b" stroke="#64748b" stroke-dasharray="3,2"/>
+    <text x="577" y="230" fill="#fde047" font-size="10.6" font-weight="800" text-anchor="middle">Timeout</text>
+    <text x="577" y="245" fill="#cbd5e1" font-size="8.2" text-anchor="middle">1 left this half</text>
+    <text x="577" y="257" fill="#94a3b8" font-size="7.2" text-anchor="middle">(Full Court only)</text>
+    <rect x="640" y="206" width="96" height="58" rx="7" fill="#262d45" stroke="#64748b"/>
+    <text x="688" y="239" fill="#e2e8f0" font-size="11.2" font-weight="700" text-anchor="middle">−1 point</text>
 
-    <!-- FOOTER BAR -->
-    <rect x="14" y="288" width="186" height="35" rx="7" fill="#262d45" stroke="#64748b"/>
-    <text x="107" y="305" fill="#ffffff" font-size="11" font-weight="800" text-anchor="middle">↶ Undo</text>
-    <text x="107" y="317" fill="#94a3b8" font-size="7.8" text-anchor="middle">last: Home +2</text>
+    <!-- FOOTER BAR (v1.1.1: Undo, Redo, Halftime, Buzzer, Complete game) -->
+    <rect x="14" y="281" width="136" height="36" rx="7" fill="#262d45" stroke="#64748b"/>
+    <text x="82" y="298" fill="#ffffff" font-size="10.6" font-weight="800" text-anchor="middle">↶ Undo</text>
+    <text x="82" y="310" fill="#94a3b8" font-size="7.5" text-anchor="middle">last: Home +2</text>
 
-    <rect x="208" y="288" width="130" height="35" rx="7" fill="#262d45" stroke="#475569"/>
-    <text x="273" y="309.5" fill="#e2e8f0" font-size="10.6" font-weight="700" text-anchor="middle">↷ Redo</text>
+    <rect x="157" y="281" width="94" height="36" rx="7" fill="#262d45" stroke="#475569"/>
+    <text x="204" y="303" fill="#e2e8f0" font-size="10.2" font-weight="700" text-anchor="middle">↷ Redo</text>
 
-    <rect x="346" y="288" width="194" height="35" rx="7" fill="#262d45" stroke="#475569"/>
-    <text x="443" y="309.5" fill="#e2e8f0" font-size="10.2" font-weight="700" text-anchor="middle">Show "Halftime"</text>
+    <rect x="258" y="281" width="150" height="36" rx="7" fill="#262d45" stroke="#475569"/>
+    <text x="333" y="303" fill="#e2e8f0" font-size="9.8" font-weight="700" text-anchor="middle">Show "Halftime"</text>
 
-    <rect x="548" y="288" width="198" height="35" rx="7" fill="#7f1d1d" stroke="#ef4444"/>
-    <text x="647" y="309.5" fill="#ffffff" font-size="10.6" font-weight="800" text-anchor="middle">Complete game</text>
+    <rect x="415" y="281" width="156" height="36" rx="7" fill="#7c2d12" stroke="#f97316" stroke-dasharray="3,2"/>
+    <text x="493" y="298" fill="#ffedd5" font-size="10.2" font-weight="800" text-anchor="middle">📣 Buzzer</text>
+    <text x="493" y="310" fill="#fed7aa" font-size="7.5" text-anchor="middle">Full Court · court TV</text>
+
+    <rect x="578" y="281" width="168" height="36" rx="7" fill="#7f1d1d" stroke="#ef4444"/>
+    <text x="662" y="303" fill="#ffffff" font-size="10.2" font-weight="800" text-anchor="middle">Complete game</text>
 
     <!-- 6 BIG CLEAR CALLOUT BADGES -->
-    <circle cx="272" cy="105" r="12" fill="#facc15" stroke="#0f172a" stroke-width="2.2"/>
-    <text x="272" y="109.5" fill="#0f172a" font-size="12" font-weight="900" text-anchor="middle">1</text>
+    <circle cx="272" cy="110" r="12" fill="#facc15" stroke="#0f172a" stroke-width="2.2"/>
+    <text x="272" y="114.5" fill="#0f172a" font-size="12" font-weight="900" text-anchor="middle">1</text>
 
-    <circle cx="26" cy="154" r="12" fill="#facc15" stroke="#0f172a" stroke-width="2.2"/>
-    <text x="26" y="158.5" fill="#0f172a" font-size="12" font-weight="900" text-anchor="middle">2</text>
+    <circle cx="26" cy="151" r="12" fill="#facc15" stroke="#0f172a" stroke-width="2.2"/>
+    <text x="26" y="155.5" fill="#0f172a" font-size="12" font-weight="900" text-anchor="middle">2</text>
 
-    <circle cx="489" cy="143" r="12" fill="#facc15" stroke="#0f172a" stroke-width="2.2"/>
-    <text x="489" y="147.5" fill="#0f172a" font-size="12" font-weight="900" text-anchor="middle">3</text>
+    <circle cx="489" cy="152" r="12" fill="#facc15" stroke="#0f172a" stroke-width="2.2"/>
+    <text x="489" y="156.5" fill="#0f172a" font-size="12" font-weight="900" text-anchor="middle">3</text>
 
-    <circle cx="272" cy="228" r="12" fill="#facc15" stroke="#0f172a" stroke-width="2.2"/>
-    <text x="272" y="232.5" fill="#0f172a" font-size="12" font-weight="900" text-anchor="middle">4</text>
+    <circle cx="272" cy="248" r="12" fill="#facc15" stroke="#0f172a" stroke-width="2.2"/>
+    <text x="272" y="252.5" fill="#0f172a" font-size="12" font-weight="900" text-anchor="middle">4</text>
 
-    <circle cx="489" cy="249" r="12" fill="#facc15" stroke="#0f172a" stroke-width="2.2"/>
-    <text x="489" y="253.5" fill="#0f172a" font-size="12" font-weight="900" text-anchor="middle">5</text>
+    <circle cx="568" cy="283" r="12" fill="#facc15" stroke="#0f172a" stroke-width="2.2"/>
+    <text x="568" y="287.5" fill="#0f172a" font-size="12" font-weight="900" text-anchor="middle">5</text>
 
-    <circle cx="26" cy="290" r="12" fill="#facc15" stroke="#0f172a" stroke-width="2.2"/>
-    <text x="26" y="294.5" fill="#0f172a" font-size="12" font-weight="900" text-anchor="middle">6</text>
+    <circle cx="24" cy="283" r="12" fill="#facc15" stroke="#0f172a" stroke-width="2.2"/>
+    <text x="24" y="287.5" fill="#0f172a" font-size="12" font-weight="900" text-anchor="middle">6</text>
   </svg>
 </div>
 
@@ -534,8 +535,8 @@
   <div class="leg"><span class="leg-n">1</span><div><strong>Start / Stop Clock:</strong> Big green/red button. Turns <strong>red under 1:00</strong> and buzzes at 0:00.</div></div>
   <div class="leg"><span class="leg-n">4</span><div><strong>Possession &amp; Period:</strong> Tap <strong>Possession ⇄</strong> on jump balls. Periods move up by themselves at 0:00!</div></div>
   <div class="leg"><span class="leg-n">2</span><div><strong>Score (+1, +2, +3):</strong> Tap for Home (light) or Away (dark). Use <strong>−1 point</strong> to fix a mistake.</div></div>
-  <div class="leg"><span class="leg-n">5</span><div><strong>Timeout &amp; Buzzer (Full Court only):</strong> Timeout stops clock. Buzzer honks the court TV horn!</div></div>
-  <div class="leg"><span class="leg-n">3</span><div><strong>Fix the Clock:</strong> Tap <strong>−1 s</strong> or <strong>+1 s</strong> to nudge time, or <strong>Set clock…</strong> to type a time.</div></div>
+  <div class="leg"><span class="leg-n">5</span><div><strong>Timeout &amp; 📣 Buzzer (Full Court only):</strong> Timeout stops clock. Buzzer (in bottom bar) honks TV horn!</div></div>
+  <div class="leg"><span class="leg-n">3</span><div><strong>Fix the Clock:</strong> Tap <strong>−1 s / +1 s</strong> or <strong>Set clock…</strong> (popup with quick buttons: <code>6:00</code>, <code>1:00</code>, <code>0:30</code>).</div></div>
   <div class="leg"><span class="leg-n">6</span><div><strong>Undo:</strong> Made a mistake? Tap <strong>↶ Undo</strong> at bottom-left to take back your last tap!</div></div>
 </div>
 
@@ -569,7 +570,7 @@
     <div class="g-sub">Full Court</div>
     <ul>
       <li>Keep <strong>Score</strong>, <strong>Clock</strong>, <strong>Period</strong>, and <strong>Possession</strong>.</li>
-      <li><strong>1 Timeout</strong> per team each half + <strong>📣 Buzzer</strong> button!</li>
+      <li><strong>1 Timeout</strong> per team each half + <strong>📣 Buzzer</strong> in bottom bar!</li>
     </ul>
   </div>
 </div>
@@ -597,7 +598,7 @@
   <div class="a-card end">
     <div class="a-icon">AFTER PERIOD 6</div>
     <h4>Game Finishes by Itself</h4>
-    <p>At <strong>0:00</strong>, the final buzzer sounds and the game <strong>locks automatically</strong> (even if tied — no overtime!).<br><br><em>Only tap <strong>Complete game</strong> if ending a game early.</em></p>
+    <p>At <strong>0:00</strong>, the final buzzer sounds and a <strong>✓ Game Complete</strong> card shows the final score (no overtime!).<br><br>Tap <span class="btn-ref primary">Pick next game</span> when ready. <em>Only tap Complete game if ending early.</em></p>
   </div>
 </div>
 
@@ -608,20 +609,20 @@
 
 <div class="oops-grid">
   <div class="oops-box">
-    <b class="q">Tapped the wrong points or wrong team?</b>
-    Tap <span class="btn-ref">↶ Undo</span> (bottom-left) — or tap <span class="btn-ref">−1 point</span> on that team. Easy!
+    <b class="q">Loaded the wrong game before starting?</b>
+    Before tapping Start or any points, tap <span class="btn-ref">← Back to games</span> at the top-right to pick the right game!
   </div>
   <div class="oops-box">
-    <b class="q">Tapped "Next ▶" period too soon?</b>
-    Tap <span class="btn-ref">◀ Prev</span> right away! It brings back the clock and timeouts you had.
+    <b class="q">Tapped wrong points or skipped a period?</b>
+    Tap <span class="btn-ref">↶ Undo</span> (bottom-left) or <span class="btn-ref">−1 point</span>. Changing periods with time left asks to confirm first; <span class="btn-ref">◀ Prev</span> restores your clock!
   </div>
   <div class="oops-box">
-    <b class="q">Top-right says "Offline"?</b>
-    Keep scoring! Your taps are saved and catch up when Wi-Fi returns. <strong>Don't close or refresh the iPad.</strong>
+    <b class="q">Top-right says "Offline" or yellow banner?</b>
+    If <strong>Offline</strong>, keep scoring &amp; <strong>don't refresh</strong> — taps catch up automatically. A yellow banner means 2 devices are on this court.
   </div>
   <div class="oops-box">
     <b class="q">Accidentally ended the game early?</b>
-    No problem — the score is safe! Walk over to the <strong>Admin Table</strong> and we'll reopen it in one click.
+    No problem — the score is safe! Walk over to the <strong>Admin Table</strong> and we'll click <em>Reopen</em> in one second.
   </div>
 </div>
 

@@ -6,7 +6,7 @@
   <link rel="stylesheet" href="guide-theme.css">
   <style>
     @page {
-      margin: 0.48in 0.50in 0.48in 0.50in;
+      margin: 0.45in 0.48in 0.45in 0.48in;
       @top-left {
         content: "UPWARDSCOREBOARD · ADMIN GUIDE";
         font-family: 'Montserrat', sans-serif;
@@ -16,86 +16,86 @@
         letter-spacing: 0.04em;
       }
     }
-    @page :first { margin-top: 0.40in; @top-left { content: none; } }
+    @page :first { margin-top: 0.36in; @top-left { content: none; } }
 
-    body { font-size: 9pt; line-height: 1.42; }
-    .hero { padding: 17px 22px; margin-bottom: 11px; }
-    .hero h1 { font-size: 18pt; margin-bottom: 4px; }
-    .hero .subtitle { font-size: 9.2pt; }
-    .hero-meta { margin-top: 9px; padding-top: 7px; font-size: 8pt; }
+    body { font-size: 8.9pt; line-height: 1.40; }
+    .hero { padding: 15px 20px; margin-bottom: 10px; }
+    .hero h1 { font-size: 17.5pt; margin-bottom: 4px; }
+    .hero .subtitle { font-size: 9pt; }
+    .hero-meta { margin-top: 8px; padding-top: 6px; font-size: 7.9pt; }
 
-    h2 { margin: 12px 0 6px 0; font-size: 11.8pt; padding-bottom: 4px; }
-    h2 .sec-num { min-width: 20px; height: 20px; font-size: 8.8pt; }
-    p { margin: 0 0 6px 0; }
-    ul, ol { margin: 0 0 6px 0; padding-left: 16px; }
-    li { margin-bottom: 3px; }
-    table { font-size: 8.2pt; margin: 5px 0 8px 0; }
-    th, td { padding: 4.5px 7px; }
-    .url { font-size: 7.7pt; }
+    h2 { margin: 11px 0 5px 0; font-size: 11.4pt; padding-bottom: 3.5px; }
+    h2 .sec-num { min-width: 19px; height: 19px; font-size: 8.6pt; }
+    h3 { margin: 0 0 4px 0; font-size: 9.6pt; }
+    p { margin: 0 0 5px 0; }
+    ul, ol { margin: 0 0 5px 0; padding-left: 16px; }
+    li { margin-bottom: 2.5px; }
+    table { font-size: 8pt; margin: 4px 0 7px 0; }
+    th, td { padding: 4px 6.5px; }
+    .url { font-size: 7.5pt; }
 
     .roadmap-5 {
       display: grid;
       grid-template-columns: repeat(5, 1fr);
       gap: 6px;
-      margin: 0 0 11px 0;
+      margin: 0 0 10px 0;
       break-inside: avoid;
     }
     .rm-step {
       border: 1.5px solid var(--blue-border);
       background: #f5f9ff;
       border-radius: 8px;
-      padding: 6px 6px;
+      padding: 5.5px 6px;
       text-align: center;
     }
     .rm-step .rn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 19px;
-      height: 19px;
+      width: 18px;
+      height: 18px;
       border-radius: 50%;
       background: var(--navy);
       color: #ffffff;
-      font-size: 8.2pt;
+      font-size: 8pt;
       font-weight: 900;
       margin-bottom: 2px;
     }
-    .rm-step b { display: block; font-size: 8.2pt; color: var(--navy); line-height: 1.15; }
-    .rm-step span { font-size: 7.2pt; color: var(--muted); }
+    .rm-step b { display: block; font-size: 8pt; color: var(--navy); line-height: 1.15; }
+    .rm-step span { font-size: 7pt; color: var(--muted); }
 
     /* Clean side-by-side layout: screenshot + concise steps */
     .split-row {
       display: grid;
       grid-template-columns: 0.96fr 1.04fr;
-      gap: 11px;
+      gap: 10px;
       align-items: start;
-      margin: 5px 0 9px 0;
+      margin: 5px 0 8px 0;
       break-inside: avoid;
       page-break-inside: avoid;
     }
-    .split-row.flip { grid-template-columns: 1fr 1.12fr; }
     .split-row figure.shot {
       margin: 0;
       width: 100%;
     }
     .split-row figure.shot figcaption {
-      font-size: 7.4pt;
-      padding: 4.5px 8px;
+      font-size: 7.3pt;
+      padding: 4px 7.5px;
     }
     .anno {
-      width: 18px;
-      height: 18px;
-      font-size: 8pt;
-      border-width: 1.8px;
+      width: 17px;
+      height: 17px;
+      font-size: 7.8pt;
+      border-width: 1.7px;
     }
 
     .rules-strip {
       background: #eff6ff;
       border: 1.5px solid var(--blue-border);
       border-radius: 8px;
-      padding: 7px 11px;
-      margin: 8px 0 6px 0;
-      font-size: 8.4pt;
+      padding: 6.5px 10px;
+      margin: 6px 0 7px 0;
+      font-size: 8.2pt;
       color: var(--ink);
       break-inside: avoid;
     }
@@ -105,12 +105,12 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 17px;
-      height: 17px;
+      width: 16px;
+      height: 16px;
       border-radius: 50%;
       background: var(--navy);
       color: #ffffff;
-      font-size: 7.6pt;
+      font-size: 7.4pt;
       font-weight: 900;
       margin-right: 4px;
       vertical-align: middle;
@@ -119,15 +119,16 @@
 </head>
 <body>
 
-<!-- ==================== PAGE 1 ==================== -->
+<!-- ==================== SECTION 1 ==================== -->
 <div class="hero">
   <div class="hero-kicker">Upward Basketball and Cheer · Lenexa Baptist Church · Quick Admin Guide</div>
   <h1>UpwardScoreboard Admin Guide</h1>
-  <p class="subtitle">Everything you need to set up season colors, teams, courts, weekly QR codes, games, cheer squads, Mon–Thu practices, and spreadsheets — kept short and simple.</p>
+  <p class="subtitle">Everything you need to set up season colors, teams, courts, weekly QR codes, games, 1-click cancellations, cheer squads, Mon–Thu practices, and spreadsheets — kept short and simple.</p>
   <div class="hero-meta">
+    <span><strong>Venue Hub:</strong> https://upward.hipfog.com/</span>
     <span><strong>Admin Website:</strong> https://upward.hipfog.com/admin</span>
     <span><strong>All Times:</strong> Central Time</span>
-    <span><strong>Version:</strong> v1.1.0</span>
+    <span><strong>Version:</strong> v1.1.1</span>
   </div>
 </div>
 
@@ -139,35 +140,30 @@
   <div class="rm-step"><div class="rn">5</div><b>Print QR Codes</b><span>Ready for Tip-Off!</span></div>
 </div>
 
-<h2><span class="sec-num">1</span> How It Works, Tabs &amp; Website Links</h2>
-<p>Log in at <span class="url">https://upward.hipfog.com/admin</span> (ask the League Director for the password). Any score tap or admin change <strong>updates every TV and iPad right away</strong> — no refreshing needed!</p>
+<h2><span class="sec-num">1</span> Venue Hub, Admin Tabs &amp; Live Dashboard</h2>
+<p>Open <span class="url">https://upward.hipfog.com/</span> on any TV, iPad, or laptop for the 1-click <strong>Venue Hub</strong>, or log in at <span class="url">/admin</span> (ask the League Director for the password). Every score tap or admin change <strong>updates all TVs and iPads right away</strong> — no refreshing needed!</p>
 
-<div class="grid-2" style="margin:6px 0 8px 0;">
+<div class="split-row">
+  <figure class="shot">
+    <div class="shot-wrap">
+      <img src="assets/venue-hub.png" alt="Venue Hub quick links menu">
+      <span class="anno" style="left: 30%; top: 20.5%;">1</span>
+      <span class="anno" style="left: 61.5%; top: 20.5%;">2</span>
+      <span class="anno" style="left: 91%; top: 20.5%;">3</span>
+    </div>
+    <figcaption><strong>Venue Hub (<code>/</code>):</strong> (1) Court TVs, Split TV &amp; iPads, (2) Lobby &amp; Practice TVs, (3) Admin pages.</figcaption>
+  </figure>
   <div>
-    <table>
-      <thead><tr><th style="width:32%;">Admin Tab</th><th>What You Do There</th></tr></thead>
+    <table style="margin-top:0;">
+      <thead><tr><th style="width:33%;">Admin Tab</th><th>What You Do There</th></tr></thead>
       <tbody>
-        <tr><td><strong>Today</strong></td><td>Watch live scores, start/reopen games, Full Court buzzer, Mon–Thu practice clocks.</td></tr>
-        <tr><td><strong>Teams</strong></td><td>Set season colors at top; add/edit teams &amp; mascot logos below.</td></tr>
-        <tr><td><strong>Courts</strong></td><td>Check court PINs &amp; print weekly Scorekeeper QR codes.</td></tr>
-        <tr><td><strong>Schedule</strong></td><td>Add, edit, reschedule, or delete season games.</td></tr>
+        <tr><td><strong>Today</strong></td><td>Live court cards (<code>TV</code>/<code>Bench</code> count), <code>🔔 Test Buzzer</code>, start/reopen/cancel games, practice clocks.</td></tr>
+        <tr><td><strong>Teams</strong></td><td>Season colors &amp; Festive look at top; teams, coaches &amp; logos below.</td></tr>
+        <tr><td><strong>Courts</strong></td><td>Court PIN info &amp; printable weekly Scorekeeper QR codes.</td></tr>
+        <tr><td><strong>Schedule</strong></td><td>Add, filter, edit, reschedule, or 1-click cancel games.</td></tr>
         <tr><td><strong>Cheer</strong></td><td>Add cheer squads &amp; assign one squad per game hour.</td></tr>
         <tr><td><strong>Import / Export</strong></td><td>Upload or download Google Sheets CSV files.</td></tr>
-        <tr><td><strong>Practice (Mon–Thu)</strong></td><td>Edit weekly basketball practice slots &amp; cheer rooms.</td></tr>
-      </tbody>
-    </table>
-  </div>
-  <div>
-    <table>
-      <thead><tr><th style="width:38%;">Screen</th><th>Address (<code>upward.hipfog.com</code>)</th></tr></thead>
-      <tbody>
-        <tr><td><strong>Admin Portal</strong></td><td><span class="url">/admin</span> &nbsp;·&nbsp; <span class="url">/admin/practice</span></td></tr>
-        <tr><td><strong>Lobby TV</strong></td><td><span class="url">/lobby</span> <em>(auto-picks today/next day)</em></td></tr>
-        <tr><td><strong>Court TVs</strong></td><td><span class="url">/fullcourt</span> · <span class="url">/westcourt</span> · <span class="url">/eastcourt</span></td></tr>
-        <tr><td><strong>Split TV</strong></td><td><span class="url">/split</span> <em>(West + East on 1 TV)</em></td></tr>
-        <tr><td><strong>Score iPads</strong></td><td><span class="url">/score/full</span> · <span class="url">/score/west</span> · <span class="url">/score/east</span></td></tr>
-        <tr><td><strong>Practice TVs</strong></td><td><span class="url">/practice/basketball</span> · <span class="url">/practice/cheer</span></td></tr>
-        <tr><td><strong>OBS Stream</strong></td><td><span class="url">/&lt;court&gt;court/overlay</span> <em>(optional)</em></td></tr>
+        <tr><td><strong>Practice (Mon–Thu)</strong></td><td>Weekly practice grid, cheer times &amp; practice-night cancellations.</td></tr>
       </tbody>
     </table>
   </div>
@@ -181,44 +177,43 @@
   <figure class="shot">
     <div class="shot-wrap">
       <img src="assets/admin-today.png" alt="Admin Today dashboard">
-      <span class="anno" style="left: 9.5%; top: 14.5%;">1</span>
-      <span class="anno" style="left: 6.5%; top: 34.5%;">2</span>
-      <span class="anno" style="left: 64.5%; top: 88.5%;">3</span>
+      <span class="anno" style="left: 84%; top: 10.5%;">1</span>
+      <span class="anno" style="left: 44%; top: 44.5%;">2</span>
+      <span class="anno" style="left: 62.5%; top: 64.5%;">3</span>
     </div>
-    <figcaption><strong>Admin → Today:</strong> (1) Top tabs, (2) Live court cards &amp; Full Court buzzer, (3) Game buttons.</figcaption>
+    <figcaption><strong>Admin → Today:</strong> (1) Top tabs, (2) Live <code>TV</code>/<code>Bench</code> pills &amp; <code>🔔 Test Buzzer</code>, (3) Game actions &amp; <code>Cancel all</code>.</figcaption>
   </figure>
   <div>
-    <h3 style="margin-top:0;">Running Live Games (Today Tab)</h3>
+    <h3>Running Live Games (Today Tab)</h3>
     <ul>
-      <li>Click <span class="btn-ref primary">Start on court</span> to put a game on its Court TV (or let the volunteer tap it on the iPad).</li>
-      <li>Watch live scores and final results update automatically in real time.</li>
-      <li>Use <span class="btn-ref">📣 Buzzer</span> on Full Court games to honk the 3 s TV horn anytime.</li>
-      <li>Ended a game early by mistake? Click <span class="btn-ref">Reopen</span> to put it right back on the court!</li>
+      <li>Check green <code>TV</code> &amp; <code>Bench</code> pills on each court card to confirm every Court TV and iPad is connected.</li>
+      <li>Click <span class="btn-ref">🔔 Test Buzzer</span> on any idle court before tip-off (or <span class="btn-ref">📣 Buzzer</span> during a live Full Court game).</li>
+      <li>Click <span class="btn-ref primary">Start on court</span> to put a game on its TV (or let the volunteer tap it on the iPad), or <span class="btn-ref">Reopen</span> if ended early.</li>
+      <li>Use <span class="btn-ref danger">Cancel</span> on one game or <span class="btn-ref danger">Cancel all …</span> for a weather cancellation — and click <strong>Restore</strong> anytime!</li>
     </ul>
   </div>
 </div>
 
-<!-- ==================== PAGE 2 ==================== -->
-
-
-<h2><span class="sec-num">2</span> Season Colors &amp; Adding Teams</h2>
+<!-- ==================== SECTION 2 ==================== -->
+<h2><span class="sec-num">2</span> Season Colors, Festive Look &amp; Adding Teams</h2>
 
 <div class="split-row">
   <figure class="shot">
     <div class="shot-wrap">
-      <img src="assets/admin-season.png" alt="Season colors settings">
-      <span class="anno" style="left: 28%; top: 38.5%;">1</span>
-      <span class="anno" style="left: 50%; top: 27%;">2</span>
-      <span class="anno" style="left: 88.5%; top: 27%;">3</span>
+      <img src="assets/admin-season.png" alt="Season colors and Festive look settings">
+      <span class="anno" style="left: 47.5%; top: 21.5%;">1</span>
+      <span class="anno" style="left: 93%; top: 21.5%;">2</span>
+      <span class="anno" style="left: 55%; top: 70%;">3</span>
     </div>
-    <figcaption><strong>Season Colors (Top of Teams Tab):</strong> (1) Season name, (2) Dark/Light jersey colors, (3) Cheer colors.</figcaption>
+    <figcaption><strong>Season Settings (Top of Teams Tab):</strong> (1) Dark/Light jerseys, (2) Cheer colors, (3) Festive look toggle.</figcaption>
   </figure>
   <div>
-    <h3 style="margin-top:0;">Set Your Season Colors Once</h3>
+    <h3>Set Your Season Colors &amp; Theme Once</h3>
     <ul>
-      <li><strong>Home = Light, Away = Dark:</strong> Every team shares these two colors so Home and Away are obvious from across the gym. (Need to flip jerseys for one game? Just check <em>Swap colors</em> on that game.)</li>
-      <li>Click any color swatch or type a hex code (like <code>#800000</code>). The readability check makes sure numbers stay sharp on TVs.</li>
-      <li>Click <span class="btn-ref primary">Save season colors</span> — every open TV and iPad updates right away!</li>
+      <li><strong>Home = Light, Away = Dark:</strong> Every team shares these two colors so Home and Away are obvious from across the gym. (Need to flip jerseys for one game? Tick <em>Swap colors</em> on that game.)</li>
+      <li>Click any swatch or type a hex code (like <code>#800000</code>). The readability check confirms numbers stay sharp on TVs.</li>
+      <li><strong>Festive look:</strong> Toggle on/off for Spirit Night decorations and accents across Court TVs and Lobby TV.</li>
+      <li>Click <span class="btn-ref primary">Save season settings</span> — every open TV and iPad updates right away!</li>
     </ul>
   </div>
 </div>
@@ -227,127 +222,126 @@
   <figure class="shot">
     <div class="shot-wrap">
       <img src="assets/admin-teams-list.png" alt="Teams form and roster table">
-      <span class="anno" style="left: 44%; top: 21%;">1</span>
-      <span class="anno" style="left: 72%; top: 33%;">2</span>
+      <span class="anno" style="left: 55.5%; top: 26.5%;">1</span>
+      <span class="anno" style="left: 88.5%; top: 26.5%;">2</span>
+      <span class="anno" style="left: 44%; top: 41.5%;">3</span>
     </div>
-    <figcaption><strong>Teams List:</strong> (1) Grade &amp; Gender, (2) Optional mascot logo upload (max 1 MB).</figcaption>
+    <figcaption><strong>Teams List:</strong> (1) Grade &amp; Gender, (2) Coach name (up to 60 chars), (3) Optional mascot logo (max 1 MB).</figcaption>
   </figure>
   <div>
-    <h3 style="margin-top:0;">Add or Edit Teams</h3>
+    <h3>Add or Edit Teams</h3>
     <ol>
       <li>Enter <strong>Name</strong> (like <code>Bears</code>) and a 3–4 letter <strong>Short</strong> name (<code>BRS</code>).</li>
       <li>Pick <strong>Grade</strong> &amp; <strong>Gender</strong> <em>(Kindergarten is co-ed, so Gender turns off automatically)</em>.</li>
-      <li>Type the <strong>Coach's first name</strong> (displays as <em>Coach David</em> on Lobby &amp; Practice TVs).</li>
-      <li><em>Optional:</em> Upload a logo picture (under 1 MB) or paste a URL, then click <span class="btn-ref primary">Add team</span>.</li>
+      <li>Type the <strong>Coach's name</strong> (first or full name — shows as <em>Coach Erin Friesen</em> on Lobby &amp; Practice TVs).</li>
+      <li><em>Optional:</em> Upload a mascot logo (under 1 MB) or paste a URL, then click <span class="btn-ref primary">Add team</span>. Use the <strong>Grade</strong> filter to browse teams fast.</li>
     </ol>
-    <p style="font-size:8.2pt;"><em>Logos appear on TVs and Lobby (never on iPads). Missing logos show a neat letter badge automatically.</em></p>
+    <p style="font-size:8pt;"><em>Logos show on TVs and Lobby (never on iPads). Missing logos show a neat letter badge automatically.</em></p>
   </div>
 </div>
 
+<!-- ==================== SECTION 3 ==================== -->
 <h2><span class="sec-num">3</span> Courts &amp; Weekly Scorekeeper QR Codes</h2>
 
 <div class="split-row">
   <figure class="shot">
     <div class="shot-wrap">
       <img src="assets/admin-courts-qr.png" alt="Weekly scorekeeper QR codes">
-      <span class="anno" style="left: 6.5%; top: 34.5%;">1</span>
-      <span class="anno" style="left: 36.5%; top: 34.5%;">2</span>
-      <span class="anno" style="left: 34%; top: 90%;">3</span>
+      <span class="anno" style="left: 11%; top: 28.5%;">1</span>
+      <span class="anno" style="left: 33%; top: 34%;">2</span>
+      <span class="anno" style="left: 79%; top: 93%;">3</span>
     </div>
-    <figcaption><strong>Courts Tab → QR Codes:</strong> (1) Show codes, (2) Print sheet, (3) New code / Revoke.</figcaption>
+    <figcaption><strong>Courts Tab → QR Codes:</strong> (1) Show codes, (2) Print sheet, (3) Court cards valid through Sun 11:59 PM.</figcaption>
   </figure>
   <div>
-    <h3 style="margin-top:0;">Unlocking Court iPads Made Easy</h3>
+    <h3>Unlocking Court iPads Made Easy</h3>
     <ul>
-      <li><strong>Shared floor rule:</strong> Full Court physically covers West &amp; East, so the app prevents double-booking them at the same time.</li>
+      <li><strong>Shared floor rule:</strong> Full Court physically covers West &amp; East, so the app blocks double-booking them at the same time.</li>
       <li><strong>Weekly QR Codes:</strong> Click <span class="btn-ref primary">Show this week's QR codes</span> → <span class="btn-ref">Print</span> each week and keep the sheet at the Admin Table. Codes expire <strong>Sunday 11:59 PM</strong>.</li>
-      <li><strong>New code / Revoke:</strong> Instantly cancels old printouts and logs out old QR scans. <strong>Court PINs</strong> (set by your site admin) always work as a backup.</li>
+      <li><strong>New code / Revoke</strong> (below each card): Instantly cancels old printouts and signs out old QR scans. <strong>Court PINs</strong> always work as a backup.</li>
     </ul>
   </div>
 </div>
 
-<!-- ==================== PAGE 3 ==================== -->
-
-
-<h2><span class="sec-num">4</span> Adding, Moving &amp; Cancelling Games</h2>
+<!-- ==================== SECTION 4 ==================== -->
+<h2><span class="sec-num">4</span> Scheduling, Filtering, Moving &amp; 1-Click Cancellations</h2>
 
 <div class="split-row">
   <figure class="shot">
     <div class="shot-wrap">
-      <img src="assets/admin-schedule.png" alt="Schedule a game form">
-      <span class="anno" style="left: 34%; top: 25%;">1</span>
-      <span class="anno" style="left: 14%; top: 37%;">2</span>
-      <span class="anno" style="left: 34%; top: 38%;">3</span>
+      <img src="assets/admin-schedule.png" alt="Schedule a game form and game filters">
+      <span class="anno" style="left: 23.5%; top: 17%;">1</span>
+      <span class="anno" style="left: 49%; top: 66.5%;">2</span>
+      <span class="anno" style="left: 59.5%; top: 95.5%;">3</span>
     </div>
-    <figcaption><strong>Schedule Tab:</strong> (1) Fri/Sat date &amp; time, (2) Swap colors, (3) Optional locker room override.</figcaption>
+    <figcaption><strong>Schedule Tab:</strong> (1) Collapsible <code>+ Schedule a game</code> form, (2) Filter bar, (3) <code>Start</code> / <code>Cancel</code> / <code>Reschedule…</code>.</figcaption>
   </figure>
   <div>
-    <h3 style="margin-top:0;">Scheduling &amp; Built-In Safety Checks</h3>
+    <h3>Scheduling &amp; Built-In Safety Checks</h3>
     <ul>
-      <li>Pick a <strong>Court</strong>, <strong>Friday or Saturday</strong> date/time (<strong>8 AM – 9 PM</strong>), Division, Home, and Away, then click <span class="btn-ref primary">Add game</span>.</li>
+      <li>Click <strong>+ Schedule a game</strong> to open the form. Pick <strong>Court</strong>, <strong>Fri/Sat</strong> date &amp; time (<strong>8 AM – 9 PM</strong>), Division, Home, and Away, then click <span class="btn-ref primary">Add game</span>.</li>
       <li><strong>No double-booking:</strong> Automatically blocks overlaps on the same court, across the shared gym floor, or for the same team.</li>
-      <li><strong>Locker rooms:</strong> Leave blank for court defaults (West <code>CH/5</code>, East <code>2/3</code>, Full <code>CH/5</code>); type a room only to override.</li>
-      <li><strong>Swap colors:</strong> Tick only if Home wears Dark and Away wears Light.</li>
+      <li><strong>Lockers &amp; Swaps:</strong> Leave locker rooms blank for defaults (West <code>CH/5</code>, East <code>2/3</code>, Full <code>CH/5</code>). Toggle <strong>Swap colors</strong> only if Home wears Dark.</li>
+      <li><strong>Fast Filters:</strong> Filter games by Date/Weekend, Court, Grade, Status (including Cancelled), or team Search.</li>
     </ul>
   </div>
 </div>
 
-<div class="grid-2" style="margin:6px 0 10px 0;">
-  <div class="card" style="border-top:4px solid var(--blue);">
-    <h4>Moving a Game → <span class="btn-ref">Reschedule…</span></h4>
-    <p>Works on any <strong>Scheduled</strong> game. Pick the new Fri/Sat date &amp; time + optional reason. It checks conflicts and previews the new hour's cheer squad before saving, logs the move in <strong>History</strong>, and displays <strong>"Moved from…"</strong> on the Lobby TV until final.</p>
+<div class="grid-2" style="margin:5px 0 8px 0;">
+  <div class="card" style="border-top:4px solid var(--red);background:#fffafa;">
+    <h4>1-Click Cancel &amp; Restore → <span class="btn-ref danger">Cancel</span></h4>
+    <p>Cancel one game (with optional reason like <em>Weather</em>) or click <strong>Cancel all …</strong> to cancel a whole snowed-out day! Lobby TV shows <strong>✕ CANCELLED</strong> (or a big <strong>GAMES CANCELLED</strong> banner), iPads can't load cancelled games, and you can click <strong>Restore</strong> anytime. Use <strong>Delete</strong> only for typos/duplicates.</p>
   </div>
-  <div class="card" style="border-top:4px solid var(--red);">
-    <h4>Cancelling a Game → <span class="btn-ref danger">Delete</span></h4>
-    <p>There is no separate "Cancel" button: use <strong>Reschedule…</strong> to move a game, or <strong>Delete</strong> to cancel it permanently (disappears from Lobby &amp; iPads immediately). <em>Weather tip:</em> Export <code>schedule.csv</code> first before deleting multiple games!</p>
+  <div class="card" style="border-top:4px solid var(--blue);background:#f8fbff;">
+    <h4>Moving a Game → <span class="btn-ref">Reschedule…</span></h4>
+    <p>Works on any <strong>Scheduled</strong> game. Pick the new Fri/Sat date &amp; time + optional reason. It checks conflicts and previews the new hour's cheer squad before saving, logs the move in <strong>History</strong>, and displays <strong>"Moved from…"</strong> on Lobby TV until final.</p>
   </div>
 </div>
 
+<!-- ==================== SECTION 5 ==================== -->
 <h2><span class="sec-num">5</span> Cheer Squads &amp; Hourly Slots</h2>
 
 <div class="split-row">
   <figure class="shot">
     <div class="shot-wrap">
       <img src="assets/admin-cheer.png" alt="Cheer squads and hourly slots">
-      <span class="anno" style="left: 22%; top: 29%;">1</span>
-      <span class="anno" style="left: 16%; top: 75%;">2</span>
-      <span class="anno" style="left: 88%; top: 86%;">3</span>
+      <span class="anno" style="left: 19%; top: 28.5%;">1</span>
+      <span class="anno" style="left: 62%; top: 76.5%;">2</span>
+      <span class="anno" style="left: 84%; top: 82.5%;">3</span>
     </div>
-    <figcaption><strong>Cheer Tab:</strong> (1) Add squads &amp; logos, (2) Pick game date, (3) Set squad per hour &amp; Save.</figcaption>
+    <figcaption><strong>Cheer Tab:</strong> (1) Add squads &amp; logos, (2) Pick Game Date &amp; <code>Save all hours</code>, (3) Per-hour squad &amp; locker.</figcaption>
   </figure>
   <div>
-    <h3 style="margin-top:0;">One Cheer Squad Per Hour</h3>
+    <h3>One Cheer Squad Per Hour</h3>
     <ul>
-      <li>Add each cheer squad with its <strong>Coach's first name</strong> and optional logo (under 1 MB).</li>
-      <li>Under <strong>Cheer by time slot</strong>, pick the date and choose <strong>one squad per hour</strong> (cheer covers every game starting in that hour — e.g., 9:05 AM uses the 9:00 AM slot).</li>
-      <li>Leave locker room blank for default <strong>Room 1</strong>, pick <code>— none —</code> to clear an hour, and click <span class="btn-ref primary">Save</span> — Lobby &amp; Court TVs update right away!</li>
+      <li>Add each cheer squad with its <strong>Coach name</strong> and optional logo (under 1 MB).</li>
+      <li>Under <strong>Cheer by time slot</strong>, pick a scheduled date from the <strong>Game Date</strong> dropdown (or date picker) and choose <strong>one squad per hour</strong> (covers every game starting in that hour — e.g., 9:05 AM uses the 9:00 AM slot).</li>
+      <li>Leave locker room blank for default <strong>Room 1</strong>, pick <code>— none —</code> to clear an hour, and click <span class="btn-ref primary">Save</span> (or <span class="btn-ref primary">Save all hours</span>) — Lobby &amp; Court TVs update right away!</li>
     </ul>
   </div>
 </div>
 
-<!-- ==================== PAGE 4 ==================== -->
-
-
-<h2><span class="sec-num">6</span> Weekly Practices &amp; Automatic Practice Clocks</h2>
+<!-- ==================== SECTION 6 ==================== -->
+<h2><span class="sec-num">6</span> Weekly Practices, Blackouts &amp; Automatic Clocks</h2>
 
 <div class="split-row">
   <figure class="shot">
     <div class="shot-wrap">
-      <img src="assets/admin-practice.png" alt="Mon-Thu Practice schedule editor">
-      <span class="anno" style="left: 44%; top: 16%;">1</span>
-      <span class="anno" style="left: 36%; top: 28%;">2</span>
-      <span class="anno" style="left: 48%; top: 60%;">3</span>
-      <span class="anno" style="left: 26%; top: 79%;">4</span>
+      <img src="assets/admin-practice.png" alt="Mon-Thu Practice schedule editor and cancellations">
+      <span class="anno" style="left: 63.5%; top: 30%;">1</span>
+      <span class="anno" style="left: 84.5%; top: 58%;">2</span>
+      <span class="anno" style="left: 31%; top: 63%;">3</span>
+      <span class="anno" style="left: 43%; top: 91.5%;">4</span>
     </div>
-    <figcaption><strong>Practice Editor (<code>/admin/practice</code>):</strong> (1) Day tabs, (2) Hours, (3) 4 courts, (4) Cheer rooms.</figcaption>
+    <figcaption><strong>Practice Editor (<code>/admin/practice</code>):</strong> (1) Cancel practice night, (2) Basketball &amp; Cheer default times, (3) 4 courts, (4) Cheer rooms &amp; exception times.</figcaption>
   </figure>
   <div>
-    <h3 style="margin-top:0;">Mon–Thu Practice Schedule</h3>
+    <h3>Mon–Thu Practice Schedule &amp; Cancellations</h3>
     <ul>
-      <li>Click <strong>Practice (Mon–Thu)</strong> in the top menu, pick a day, turn <strong>Practice night</strong> on, and set start/end hours (like 5:00 PM – 9:00 PM).</li>
-      <li>Assign 1-hour basketball teams across <strong>West 1, West 2, East 1, East 2</strong> and add all-evening <strong>Cheer rooms</strong> below.</li>
-      <li>Use <strong>Copy this night to…</strong> to copy setups fast, then click <span class="btn-ref primary">Save week</span> (it asks before removing any saved teams!).</li>
-      <li><strong>Hallway Practice TVs:</strong> <code>/practice/basketball</code> (switches hours at <code>:30</code>) &amp; <code>/practice/cheer</code>.</li>
+      <li><strong>Cancel a practice night:</strong> Click an upcoming date button (or pick a date + reason) at the top. Silences gym practice clocks &amp; buzzers and displays <strong>PRACTICE CANCELLED</strong> on Practice TVs. Click <strong>Restore</strong> anytime!</li>
+      <li><strong>Hours &amp; 4 Courts:</strong> Pick Mon–Thu, set Basketball hours (e.g. 5–9 PM; Wed 5–6 PM) and <strong>Cheer default</strong> (e.g. <code>6:00–7:00 PM</code>), then assign teams across <strong>West 1/2, East 1/2</strong>.</li>
+      <li><strong>Cheer Rooms &amp; Exception Times:</strong> Add rooms below — leave exception times blank for default, or set custom hours (e.g. Spirit Squad <code>6:30–7:30 PM</code>). Click <span class="btn-ref primary">Save week</span>.</li>
+      <li><strong>Hallway Practice TVs:</strong> <code>/practice/basketball</code> (rotates at <code>:30</code>) &amp; <code>/practice/cheer</code>.</li>
     </ul>
   </div>
 </div>
@@ -355,31 +349,51 @@
 <div class="split-row">
   <figure class="shot">
     <div class="shot-wrap">
-      <img src="assets/admin-practice-clocks.png" alt="Practice clocks control card">
-      <span class="anno" style="left: 55%; top: 69%;">1</span>
-      <span class="anno" style="left: 88%; top: 69%;">2</span>
+      <img src="assets/admin-practice-clocks.png" alt="Practice clocks control card with Test Buzzer">
+      <span class="anno" style="left: 36.5%; top: 71%;">1</span>
+      <span class="anno" style="left: 88%; top: 47%;">2</span>
     </div>
-    <figcaption><strong>Admin → Today (during practice hours):</strong> (1) Live synced clocks, (2) Pause / Resume / Restart.</figcaption>
+    <figcaption><strong>Admin → Today (during practice hours):</strong> (1) Connected TV count &amp; synced clocks, (2) Pause, Restart &amp; <code>📣 Test Buzzer</code>.</figcaption>
   </figure>
   <div>
-    <h3 style="margin-top:0;">Automatic Gym Practice Clocks</h3>
+    <h3>Automatic Gym Practice Clocks</h3>
     <ul>
-      <li>During scheduled Mon–Thu basketball hours, idle Court TVs automatically show <strong>DEVO (25:00)</strong> and <strong>PRACTICE ENDS (60:00)</strong> with <strong>5-second buzzers</strong> at 0:00.</li>
-      <li>Clocks auto-restart each hour and go back to idle after the last slot.</li>
-      <li>Need to hold or reset them? Use <span class="btn-ref">⏸ Pause</span> / <span class="btn-ref">▶ Resume</span> or <span class="btn-ref">↺ Restart</span> on the <strong>Practice clocks</strong> box in Admin → <strong>Today</strong>.</li>
+      <li>During scheduled Mon–Thu basketball hours (unless cancelled), idle Court TVs automatically show <strong>DEVO (25:00)</strong> and <strong>PRACTICE ENDS (60:00)</strong> with <strong>5-second buzzers</strong> at 0:00.</li>
+      <li>Clocks auto-restart each hour and return to idle after the last slot. Split TV automatically silences duplicate buzzers.</li>
+      <li>Use <span class="btn-ref">■ Pause</span> / <span class="btn-ref">▶ Resume</span>, <span class="btn-ref">↺ Restart</span>, or <span class="btn-ref">📣 Test Buzzer</span> on the <strong>Practice clocks</strong> box in Admin → <strong>Today</strong>.</li>
     </ul>
   </div>
 </div>
 
+<!-- ==================== SECTION 7 ==================== -->
 <h2><span class="sec-num">7</span> Uploading Spreadsheets (Google Sheets / CSV)</h2>
-<p>Open <strong>Import / Export</strong> to download your data or upload spreadsheets in bulk. In Google Sheets: use <em>File → Download → CSV</em> to upload here, or <em>File → Import → Upload</em> to edit an export. For a brand-new season, upload in this order:</p>
+
+<div class="split-row">
+  <figure class="shot">
+    <div class="shot-wrap">
+      <img src="assets/admin-import.png" alt="Import and Export CSV screen">
+      <span class="anno" style="left: 20.5%; top: 58%;">1</span>
+      <span class="anno" style="left: 26%; top: 67%;">2</span>
+    </div>
+    <figcaption><strong>Import / Export Tab:</strong> (1) Export CSV to edit in Google Sheets, (2) Choose File to upload updates.</figcaption>
+  </figure>
+  <div>
+    <h3>Google Sheets Workflow</h3>
+    <ul>
+      <li><strong>To edit existing data:</strong> Click <strong>Export …csv</strong> → open in Google Sheets (<em>File → Import → Upload</em>) → make edits → <em>File → Download → CSV</em> → upload here.</li>
+      <li><strong>Safe validation:</strong> Bad rows are skipped with exact row numbers shown.</li>
+      <li><strong>Keep the <code>id</code> column</strong> when re-uploading <code>schedule.csv</code> so games update in place instead of duplicating!</li>
+      <li>Backups with <code>status=complete</code> and final scores restore finished games cleanly.</li>
+    </ul>
+  </div>
+</div>
 
 <table>
   <thead>
     <tr>
-      <th style="width: 21%;">Upload Order</th>
+      <th style="width: 22%;">New-Season Upload Order</th>
       <th style="width: 44%;">Spreadsheet Columns</th>
-      <th style="width: 35%;">Key Rule</th>
+      <th style="width: 34%;">Key Rule</th>
     </tr>
   </thead>
   <tbody>
@@ -391,12 +405,12 @@
     <tr>
       <td><span class="step-badge">2</span><strong>Teams</strong> (<code>teams.csv</code>)</td>
       <td><code>name, short_name, grade, gender, coach, logo_url</code></td>
-      <td>Matches existing teams &amp; updates in place.</td>
+      <td>Matches existing teams &amp; updates in place (coach up to 60 chars).</td>
     </tr>
     <tr>
       <td><span class="step-badge">3</span><strong>Schedule</strong> (<code>schedule.csv</code>)</td>
-      <td><code>id, date, time, court, division, home, away</code> <em>(+ optional lockers, swap_colors, status, scores)</em></td>
-      <td><strong>Keep the <code>id</code> column</strong> when editing an export so games update instead of duplicating!</td>
+      <td><code>id, date, time, court, division, home, away</code> <em>(+ lockers, swap_colors, status, scores)</em></td>
+      <td><strong>Keep <code>id</code></strong> when editing an export; Fri/Sat 8 AM – 9 PM.</td>
     </tr>
     <tr>
       <td><span class="step-badge">4</span><strong>Cheer Squads</strong></td>
@@ -410,11 +424,6 @@
     </tr>
   </tbody>
 </table>
-
-<div class="callout warn" style="margin-top:6px;padding:7px 11px;">
-  <div class="callout-title" style="margin-bottom:2px;">Quick Tips for Stress-Free Uploads</div>
-  <p style="font-size:8.3pt;"><strong>Keep the <code>id</code> column</strong> on edited schedules · Bad rows are skipped safely with exact row numbers shown · Backups with <code>status=complete</code> and final scores restore finished games cleanly.</p>
-</div>
 
 </body>
 </html>
