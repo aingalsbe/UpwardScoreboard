@@ -133,31 +133,60 @@ test('v1.1.1 lobby-view & next-event: single-slot & whole-day cancellations, nex
   assert.deepEqual(cheerNext, { type: 'practice', date: '2027-01-18', time: '18:00' }, 'uses cheerStart 18:00');
 });
 
-test('v1.1.1 buzzer: 5-voice arena horn with HP/peaking/LP/compressor and Split TV mutePractice', { skip: noPub }, async () => {
+test('v1.1.1 buzzer: mechanical scoreboard horn (PeriodicWave, 3-band rattle, gym echo, compressor) and Split TV mutePractice', { skip: noPub }, async () => {
   const store = new Map<string, string>();
   const g = globalThis as any;
   g.window = { addEventListener() {}, AudioContext: undefined };
   g.localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) };
-  const { createBuzzer, BUZZER_VOICES } = await import(path.join(PUB, 'buzzer.js'));
-  assert.ok(BUZZER_VOICES.length >= 5, '5-voice arena horn cluster');
-  assert.ok(BUZZER_VOICES.every(([f]: [number]) => f >= 300), 'no sub-bass waste below 300 Hz');
+  const { createBuzzer, BUZZER_F0, BUZZER_HARMONICS, BUZZER_RATTLE_BANDS } = await import(path.join(PUB, 'buzzer.js'));
+  assert.ok(BUZZER_F0 > 59 && BUZZER_F0 < 61, '60 Hz AC mechanical fundamental');
+  assert.equal(BUZZER_HARMONICS.real.length, 97, '96 measured harmonics');
+  assert.equal(BUZZER_HARMONICS.imag.length, 97, '96 measured harmonics');
+  assert.equal(BUZZER_RATTLE_BANDS.length, 3, '3 horn-bell rattle resonators');
 
   const filters: string[] = [];
-  let compressed = 0, oscCount = 0;
+  let compressed = 0, oscCount = 0, periodicWaves = 0, convolvers = 0, stops = 0;
+  const stopTimes: number[] = [];
   class RichCtx {
-    state = 'running'; currentTime = 0; destination = {}; onstatechange: any = null;
+    state = 'running'; currentTime = 0; sampleRate = 44100; destination = {}; onstatechange: any = null;
     resume() { return Promise.resolve(); }
-    createGain() { return { gain: { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {} }; }
+    createPeriodicWave(r: Float32Array, im: Float32Array) { periodicWaves++; return { r, im }; }
+    createBuffer(ch: number, len: number) {
+      const chs = Array.from({ length: ch }, () => new Float32Array(len));
+      return { numberOfChannels: ch, length: len, getChannelData: (i: number) => chs[i] };
+    }
+    createBufferSource() { return { buffer: null as any, loop: false, connect() {}, start() {}, stop() { stops++; } }; }
+    createConvolver() { convolvers++; return { buffer: null as any, connect() {} }; }
+    createGain() { return { gain: { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime() {} }, connect() {} }; }
     createBiquadFilter() { const f = { type: '', frequency: { value: 0 }, Q: { value: 0 }, gain: { value: 0 }, connect() { filters.push(this.type); } }; return f; }
     createDynamicsCompressor() { compressed++; return { threshold: { value: 0 }, knee: { value: 0 }, ratio: { value: 0 }, attack: { value: 0 }, release: { value: 0 }, connect() {} }; }
-    createOscillator() { oscCount++; return { type: '', frequency: { value: 0 }, connect() {}, start() {}, stop() {} }; }
+    createOscillator() {
+      oscCount++;
+      return {
+        type: '', frequency: { value: 0 },
+        setPeriodicWave() {},
+        connect() {},
+        start() {},
+        stop(t: number) { stops++; stopTimes.push(t); },
+      };
+    }
   }
   const root = { dataset: {} as any, classList: { list: new Set<string>(), add(c: string) { this.list.add(c); }, remove(c: string) { this.list.delete(c); } } };
   const b = createBuzzer({ root, AudioCtx: RichCtx });
   assert.equal(b.play(3000), true);
-  assert.deepEqual(filters, ['highpass', 'peaking', 'lowpass']);
+  assert.equal(periodicWaves, 1, 'caches PeriodicWave for measured harmonics');
+  assert.deepEqual(filters, ['bandpass', 'bandpass', 'bandpass'], '3-band mechanical bell rattle');
+  assert.equal(convolvers, 1, 'uses ConvolverNode for gym echo tail');
   assert.equal(compressed, 1, 'uses DynamicsCompressorNode');
-  assert.equal(oscCount, BUZZER_VOICES.length);
+  assert.equal(oscCount, 4, '2 PeriodicWave voices + drift LFO + 60 Hz rattle AM LFO');
+
+  // 5-second practice buzzer sustains full 5 s and stops previous buzz cleanly without overlap
+  const prevStops = stops;
+  stopTimes.length = 0;
+  assert.equal(b.play(5000), true);
+  assert.ok(stops > prevStops + 4, 'previous buzz nodes stopped on repeat trigger');
+  assert.ok(stopTimes.some((t) => t > 4.9), '5 s practice duration applied to synth nodes');
+  assert.equal(periodicWaves, 1, 'reuses cached PeriodicWave');
 
   // Split TV East half mutes practice buzzer audio while keeping visual .buzzing pulse
   oscCount = 0;
