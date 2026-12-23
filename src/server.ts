@@ -16,6 +16,9 @@ import { GAME_MINUTES, parseConflicts, normalizeGrade, normalizeDivision, gradeO
 import { HttpError, decodeLogo, safeLogoUrl } from './logo.js';
 import { logoFile, loadLogos, formatReport } from './logo-files.js';
 import { guideFile } from './guides.js';
+import { clientIp } from './client-ip.js';
+import { AdminSessions, makeCourtSession as issueCourtSession, parseCourtSession as readCourtSession, safeEq } from './session-tokens.js';
+import { wsCaughtError } from './ws-error.js';
 import { seedSeason, SeasonRefusedError } from './seed-season.js';
 import { teamLocker, cheerLocker } from './season-config.js';
 import { loadPractice, loadPracticeRange, loadPracticeBlackouts, setPracticeBlackout, deletePracticeBlackout, validatePractice, savePractice, droppedSlots, practiceDisplayOf } from './practice.js';
@@ -51,17 +54,9 @@ const PUBLIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '.
 if (!ADMIN_PASSWORD) console.warn('WARNING: ADMIN_PASSWORD is not set; admin login is disabled.');
 
 // ---------------------------------------------------------------- auth (POC)
-const safeEq = (a: string, b: string) => {
-  const x = Buffer.from(a), y = Buffer.from(b);
-  return x.length === y.length && crypto.timingSafeEqual(x, y);
-};
-const sign = (v: string) => crypto.createHmac('sha256', SESSION_SECRET).update(v).digest('base64url');
-function makeToken(): string { const exp = String(Date.now() + 12 * 3600_000); return `${exp}.${sign(exp)}`; }
-function validToken(t: string | undefined): boolean {
-  if (!t) return false;
-  const [exp, sig] = t.split('.');
-  return !!exp && !!sig && safeEq(sig, sign(exp)) && Number(exp) > Date.now();
-}
+const adminSessions = new AdminSessions(SESSION_SECRET, ADMIN_PASSWORD);
+function makeToken(): string { return adminSessions.make(); }
+function validToken(t: string | undefined): boolean { return adminSessions.valid(t); }
 function tokenFrom(req: http.IncomingMessage): string | undefined {
   const h = req.headers.authorization;
   if (h?.startsWith('Bearer ')) return h.slice(7);
@@ -70,47 +65,28 @@ function tokenFrom(req: http.IncomingMessage): string | undefined {
 }
 // Brute-force protection (QA r2-A: never lock out a whole gym).
 // - PIN failures are counted per court + device (client-generated id) and per socket: 5 -> lock/close.
-// - Only a much higher per-IP backstop (100 wrong PINs) applies across devices (gym phones share one NAT IP),
-//   so one kid guessing on East can't lock West. Devices holding a valid court session token skip all limits.
-// - Bad QR codes count per device only, never toward the IP backstop: a signed QR can't be guessed, so a
-//   spare phone scanning junk can lock only itself. A valid QR token is accepted even while the IP is backstopped.
+// - A per-court PIN cap (default 20) throttles guessing across fake device IDs without touching other courts.
+// - A higher per-IP backstop (100 wrong PINs) still applies across devices (gym phones share one NAT IP).
+// - Bad QR codes count per device only, never toward the IP/court PIN caps: a signed QR can't be guessed.
 // - Admin login: 5 failures per IP. Lockouts double (30s, 60s, ... max 15 min).
 const LOCK_BASE_MS = Number(process.env.RATE_LIMIT_BASE_MS || 30_000);
 const pinDeviceLimiter = new Limiter(5, LOCK_BASE_MS);
+const pinCourtLimiter = new Limiter(Number(process.env.PIN_COURT_BACKSTOP || 20), LOCK_BASE_MS);
 const pinIpBackstop = new Limiter(Number(process.env.PIN_IP_BACKSTOP || 100), LOCK_BASE_MS);
 const loginLimiter = new Limiter(5, LOCK_BASE_MS);
 const SOCKET_MAX_PIN_FAILS = 5;
 const REVOKED_MSG = "This phone was signed in with a court QR code that has been replaced. Scan the new code or enter the court PIN.";
-setInterval(() => { pinDeviceLimiter.prune(); pinIpBackstop.prune(); loginLimiter.prune(); }, 600_000).unref();
+setInterval(() => { pinDeviceLimiter.prune(); pinCourtLimiter.prune(); pinIpBackstop.prune(); loginLimiter.prune(); }, 600_000).unref();
 
-// Court session tokens: HMAC-signed "court.expiry.sig", 12 h, scoped to one court. Issued after a
-// correct PIN, kept in the device's localStorage, used on every reconnect instead of the PIN.
-const SESSION_MS = 12 * 3600_000;
-// Sessions from a QR sign-in carry the court's qr_version ("court.exp.q<ver>.sig"): Regenerate/Revoke bumps the
-// version, which ends those sessions. PIN sessions ("court.exp.p.sig", or the older "court.exp.sig") stay valid.
+// Court session tokens: HMAC-signed, 12 h, scoped to one court. Issued after a correct PIN or QR,
+// kept in the device's localStorage, used on every reconnect instead of the PIN.
+// QR sessions carry qr_version ("court.exp.q<ver>.sig"): Regenerate/Revoke bumps it.
+// PIN sessions ("court.exp.p.sig") HMAC the current court PIN so a PIN change ends those sessions.
 function makeCourtSession(court: string, qrVer: number | null = null): string {
-  const exp = String(Date.now() + SESSION_MS), how = qrVer == null ? 'p' : `q${qrVer}`;
-  return `${court}.${exp}.${how}.${sign(`court:${court}:${exp}:${how}`)}`;
+  return issueCourtSession(SESSION_SECRET, court, COURT_PINS.get(court) || '', qrVer);
 }
-/** Parsed, signature-checked court session, or null. qrVer is null for PIN sessions. */
 function parseCourtSession(t: unknown, court: string): { qrVer: number | null } | null {
-  if (typeof t !== 'string' || t.length > 200 || !t.startsWith(court + '.')) return null;
-  const parts = t.slice(court.length + 1).split('.');
-  if (parts.length === 2) { // pre-QR format: court.exp.sig (PIN)
-    const [exp, sig] = parts;
-    return Number(exp) > Date.now() && safeEq(sig, sign(`court:${court}:${exp}`)) ? { qrVer: null } : null;
-  }
-  if (parts.length !== 3) return null;
-  const [exp, how, sig] = parts;
-  if (!(Number(exp) > Date.now()) || !/^(p|q\d+)$/.test(how) || !safeEq(sig, sign(`court:${court}:${exp}:${how}`))) return null;
-  return { qrVer: how === 'p' ? null : Number(how.slice(1)) };
-}
-function clientIp(req: http.IncomingMessage): string {
-  if (process.env.TRUST_PROXY === 'true') {
-    const xff = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
-    if (xff) return xff;
-  }
-  return req.socket.remoteAddress || 'unknown';
+  return readCourtSession(SESSION_SECRET, t, court, COURT_PINS.get(court) || '');
 }
 const pinOk = (court: string, pin: unknown) => typeof pin === 'string' && COURT_PINS.has(court) && safeEq(pin, COURT_PINS.get(court)!);
 
@@ -699,7 +675,7 @@ function attachWs(server: http.Server) {
       inboxDepth++;
       inbox = inbox
         .then(() => handleMessage(msg))
-        .catch((e) => { try { send(client, { type: 'error', id: msg?.id, error: String(e?.message || e) }); } catch { /* socket gone */ } })
+        .catch((e) => { try { send(client, { type: 'error', id: msg?.id, error: wsCaughtError(e) }); } catch { /* socket gone */ } })
         .finally(() => { inboxDepth--; });
     });
     const handleMessage = async (msg: any): Promise<unknown> => {
@@ -737,14 +713,14 @@ function attachWs(server: http.Server) {
             error: sessionRevoked ? REVOKED_MSG : msg.session ? 'Session expired. Enter the PIN.' : 'Enter the PIN.' });
           // 2) Weekly QR token or PIN: limited per court + device and per socket, with a high per-IP backstop.
           const dev = typeof msg.device === 'string' && /^[\w-]{8,64}$/.test(msg.device) ? msg.device : `sock-${ip}-${court}`;
-          const devKey = `pin:${court}:${dev}`, ipKey = `pinip:${ip}`;
+          const devKey = `pin:${court}:${dev}`, ipKey = `pinip:${ip}`, courtKey = `pincourt:${court}`;
           const isQr = msg.qr != null;
           const lockText = (ms: number) => isQr
             ? `Too many invalid QR codes on this phone. Try again in ${Math.ceil(ms / 1000)} s, or enter the court PIN after that.`
             : `Too many wrong PINs. Try again in ${Math.ceil(ms / 1000)} s.`;
           const locked = (ms: number) => send(client, { type: 'auth', ok: false, locked: true, cause: isQr ? 'qr' : 'pin', retryAfter: Math.ceil(ms / 1000), error: lockText(ms) });
-          // The IP backstop only gates PIN guesses; a valid signed QR token is never blocked by it.
-          const wait = Math.max(pinDeviceLimiter.retryAfter(devKey), isQr ? 0 : pinIpBackstop.retryAfter(ipKey));
+          // IP and court caps only gate PIN guesses; a valid signed QR token is never blocked by them.
+          const wait = Math.max(pinDeviceLimiter.retryAfter(devKey), isQr ? 0 : pinIpBackstop.retryAfter(ipKey), isQr ? 0 : pinCourtLimiter.retryAfter(courtKey));
           if (wait) return locked(wait);
           let qrError: string | null = null, qrReason: string | null = null;
           if (msg.qr != null) {
@@ -755,8 +731,8 @@ function attachWs(server: http.Server) {
             qrError = chk.reason === 'expired' ? "This court's QR code has expired (codes are good until Sunday night). Scan this week's code or enter the PIN."
               : chk.reason === 'revoked' ? 'This QR code was replaced by a newer one. Scan the new code or enter the PIN.'
               : "This QR code isn't valid for this court. Scan the court's code or enter the PIN.";
-          } else if (pinOk(court, msg.pin)) { pinDeviceLimiter.succeed(devKey); pinIpBackstop.succeed(ipKey); return welcome(makeCourtSession(court), 'pin'); }
-          const lockMs = Math.max(pinDeviceLimiter.fail(devKey), isQr ? 0 : pinIpBackstop.fail(ipKey));
+          } else if (pinOk(court, msg.pin)) { pinDeviceLimiter.succeed(devKey); pinIpBackstop.succeed(ipKey); pinCourtLimiter.succeed(courtKey); return welcome(makeCourtSession(court), 'pin'); }
+          const lockMs = Math.max(pinDeviceLimiter.fail(devKey), isQr ? 0 : pinIpBackstop.fail(ipKey), isQr ? 0 : pinCourtLimiter.fail(courtKey));
           pinFails++;
           if (lockMs) locked(lockMs);
           else if (qrError) send(client, { type: 'auth', ok: false, qrInvalid: true, reason: qrReason, needPin: true, error: qrError });
@@ -829,7 +805,7 @@ function attachWs(server: http.Server) {
           return send(client, { type: 'ack', id: msg.id, ...r });
         }
         send(client, { type: 'error', error: 'unknown message' });
-      } catch (e: any) { send(client, { type: 'error', id: msg?.id, error: String(e?.message || e) }); }
+      } catch (e: any) { send(client, { type: 'error', id: msg?.id, error: wsCaughtError(e) }); }
     };
     void (async () => {
       try {
@@ -1653,6 +1629,7 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, u: URL):
     return json(res, 200, { token: t }, { 'set-cookie': `sb_admin=${t}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200${secFlag}` });
   }
   if (p === '/api/logout') {
+    if (validToken(tokenFrom(req))) adminSessions.bump(); // copied admin cookies/tokens stop working immediately
     const secFlag = isHttpsReq(req) ? '; Secure' : '';
     return json(res, 200, { ok: true }, { 'set-cookie': `sb_admin=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${secFlag}` });
   }
@@ -2235,7 +2212,27 @@ function unprefixed(p: string): string | null {
   return p.startsWith(LEGACY_PREFIX + '/') ? p.slice(LEGACY_PREFIX.length) : null;
 }
 
-const SEC_HEADERS: Record<string, string> = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'SAMEORIGIN' };
+// Report-only CSP: pages still use a few inline scripts/styles (Venue Hub, Admin guides, season-vars).
+const CSP_REPORT_ONLY = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https:",
+  "connect-src 'self' ws: wss:",
+  "font-src 'self'",
+  "media-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "frame-ancestors 'self'",
+].join('; ');
+const PERMISSIONS_POLICY = 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), magnetometer=(), gyroscope=(), accelerometer=()';
+const SEC_HEADERS: Record<string, string> = {
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'no-referrer',
+  'x-frame-options': 'SAMEORIGIN',
+  'content-security-policy-report-only': CSP_REPORT_ONLY,
+  'permissions-policy': PERMISSIONS_POLICY,
+};
 function isHttpsReq(req: http.IncomingMessage): boolean {
   if (process.env.TRUST_PROXY === 'true' && String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https') return true;
   if (/^https:\/\//i.test(process.env.PUBLIC_BASE_URL || '')) return true;
