@@ -154,6 +154,10 @@ App on **http://localhost:3000** (health: `/api/health`). Postgres is not publis
 
 Dev-only logins (from `.env.demo` / `DEMO.md`): admin password `change-me-admin`; PINs Full `1111`, West `2222`, East `3333`.
 
+### iPad scorekeeper kiosk (Home Screen + Guided Access)
+
+Game day uses two iPads (West and East). Add each court page to the Home Screen from Safari, then lock it with iPadOS Guided Access. One iPad can switch to Full Court with **Switch court** without leaving the web app. Full steps: Admin → User Guides → **iPad Scorer Kiosk Setup** (`/guides/ipad-kiosk`).
+
 ### Court TV kiosk + arena-horn buzzer sound (v1.1.1)
 
 Court TVs play a 3-second multi-voice arena-horn buzzer (voiced for TV speakers in noisy gyms: 5-voice horn cluster 370–1108 Hz with 220 Hz high-pass, +9 dB @ 2.8 kHz presence boost, and limiter) when a period's clock hits 0:00, on the scorekeeper/Admin Buzzer button (full court games), on Admin → Today **Test Buzzer** (`POST /api/courts/:id/buzzer` / `/api/practice/clock/buzzer`), and for 5 seconds at practice DEVO/END 0:00. On `/split`, the East iframe passes `?mutePracticeBuzz=1` so practice buzzers play cleanly once per TV instead of double-playing. Browsers block sound until someone taps the page, so a TV opened normally shows **"Tap to enable sound"** at the bottom after every load/reload. **Start each court TV browser with `--autoplay-policy=no-user-gesture-required`** so the buzzer works with no tap (Aaron, 2026-11-23). No app setting is needed.

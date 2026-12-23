@@ -2,20 +2,56 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
   <meta name="theme-color" content="#0f1320">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Scorekeeper">
   <title>Upward Basketball and Cheer · Scorekeeper</title>
-  <link rel="stylesheet" href="/score.css">
-<script src="/season.js"></script></head>
+  <link rel="manifest" href="/manifest.webmanifest" data-root-href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" data-root-href="/icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" data-root-href="/icons/favicon-32.png">
+  <link rel="stylesheet" href="/score.css" data-root-href="/score.css">
+  <script src="/season.js" data-root-src="/season.js"></script>
+</head>
 <body>
   <!-- PIN gate -->
   <form id="pin-gate" class="pin-gate" hidden>
     <h1>🏀 Upward Basketball and Cheer</h1><p>Scorekeeper</p>
     <p data-bind="court"></p>
+    <div class="court-switch" id="gate-courts" role="group" aria-label="Switch court">
+      <button class="court-pick" type="button" data-court="west">West</button>
+      <button class="court-pick" type="button" data-court="east">East</button>
+      <button class="court-pick" type="button" data-court="full">Full</button>
+    </div>
     <input id="pin" inputmode="numeric" autocomplete="one-time-code" placeholder="Court PIN" maxlength="12" required>
     <button class="btn go" type="submit">Unlock</button>
     <p class="err" id="pin-err" role="status" aria-live="polite"></p>
   </form>
+
+  <!-- Confirm + court switch live outside #app so they still work on the PIN gate. -->
+  <dialog id="confirm-dialog" class="confirm-dialog">
+    <form method="dialog">
+      <p id="confirm-text" class="confirm-text"></p>
+      <div class="confirm-actions"><button class="btn sm" id="confirm-cancel" value="cancel">Cancel</button><button class="btn go" id="confirm-ok" value="ok">Load</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="court-dialog" class="court-dialog">
+    <form method="dialog">
+      <h3>Switch this iPad</h3>
+      <p class="court-dlg-help">Pick the court this iPad should score. You will enter that court's PIN if this iPad is not already signed in there.</p>
+      <div class="court-switch" role="group" aria-label="Courts">
+        <button class="btn court-pick" type="button" data-court="west">West Court</button>
+        <button class="btn court-pick" type="button" data-court="east">East Court</button>
+        <button class="btn court-pick" type="button" data-court="full">Full Court</button>
+      </div>
+      <div class="confirm-actions">
+        <button class="btn sm" id="court-cancel" value="cancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
 
   <div id="app" class="app" hidden>
     <header class="hdr">
@@ -26,6 +62,7 @@
         <span class="pill conn" data-bind="connText"></span>
         <span class="pill tv" data-bind="tvText"></span>
         <span class="pill warn" id="pending" role="status" aria-live="polite" hidden></span>
+        <button class="hdr-btn" id="switch-court" type="button">Switch court</button>
         <button class="hdr-btn" id="back-to-games" type="button" hidden>← Back to games</button>
         <button class="hdr-btn sign-out" id="sign-out" type="button" hidden>Sign out</button>
       </div>
@@ -65,14 +102,6 @@
       <p id="done-score" class="done-score"></p>
       <button class="btn go" id="done-next" type="button">Pick next game</button>
     </section>
-
-    <!-- Confirm dialog, used for Load, Complete game, Back to games, and mid-period Prev/Next. -->
-    <dialog id="confirm-dialog" class="confirm-dialog">
-      <form method="dialog">
-        <p id="confirm-text" class="confirm-text"></p>
-        <div class="confirm-actions"><button class="btn sm" id="confirm-cancel" value="cancel">Cancel</button><button class="btn go" id="confirm-ok" value="ok">Load</button></div>
-      </form>
-    </dialog>
 
     <!-- Modal Set clock dialog (replaces native prompt()). -->
     <dialog id="clock-dialog" class="clock-dialog">
@@ -153,7 +182,7 @@
       <button class="btn sm complete" id="complete-game" type="button">Complete game</button>
     </footer>
   </div>
-  <script src="/contrast.js"></script>
-  <script type="module" src="/score.js"></script>
+  <script src="/contrast.js" data-root-src="/contrast.js"></script>
+  <script type="module" src="/score.js" data-root-src="/score.js"></script>
 </body>
 </html>

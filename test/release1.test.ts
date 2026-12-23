@@ -179,7 +179,8 @@ test('clean URLs: courtFromPath reads /westcourt, /fullcourt/overlay and every l
   const { courtFromPath } = await import(path.join(PUB, 'common.js'));
   const cases: [string, string][] = [['/westcourt', 'west'], ['/eastcourt/', 'east'], ['/fullcourt/overlay', 'full'],
     ['/upwardbasketballscores/westcourt', 'west'], ['/upwardbasketballscores/fullcourt/overlay', 'full'],
-    ['/tv/east', 'east'], ['/score/west', 'west'], ['/overlay/full', 'full']];
+    ['/tv/east', 'east'], ['/score/west', 'west'], ['/overlay/full', 'full'],
+    ['/upwardbasketballscores/score/west', 'west'], ['/upwardbasketballscores/score/full', 'full']];
   for (const [p, c] of cases) assert.equal(courtFromPath(p), c, p);
 });
 

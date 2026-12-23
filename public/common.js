@@ -2,10 +2,19 @@
 // - Always receives a full snapshot from the server on (re)connect = exact resync.
 // - Estimates server clock offset from ping round-trips; the clock is computed
 //   from server timestamps, never by counting ticks locally.
+/** `/upwardbasketballscores` when the page was opened on the legacy prefix, else ''. */
+export function sitePrefix(pathname = (typeof location !== 'undefined' ? location.pathname : '/')) {
+  return pathname === '/upwardbasketballscores' || pathname.startsWith('/upwardbasketballscores/')
+    ? '/upwardbasketballscores' : '';
+}
+
 export function courtFromPath(pathname = location.pathname) {
   const seg = pathname.split('/').filter(Boolean);
-  // /upwardbasketballscores/westcourt -> west ; /tv/west, /score/west, /overlay/west -> west
-  if (seg[0] === 'upwardbasketballscores') return decodeURIComponent(seg[1] || '').replace(/court$/, '');
+  // /upwardbasketballscores/westcourt -> west ; /upwardbasketballscores/score/west -> west
+  if (seg[0] === 'upwardbasketballscores') {
+    if (seg[1] === 'score' || seg[1] === 'tv' || seg[1] === 'overlay') return decodeURIComponent(seg[2] || '');
+    return decodeURIComponent(seg[1] || '').replace(/court$/, '');
+  }
   // Release 1 clean URLs: /westcourt, /westcourt/overlay -> west
   if (seg[0] && /^[\w-]+court$/.test(seg[0])) return decodeURIComponent(seg[0]).replace(/court$/, '');
   return decodeURIComponent(seg[1] || '');
@@ -40,7 +49,7 @@ export function connect({ court, role, onState, onStatus, onMessage, query = '' 
     detach(ws);
     if (!navigator.onLine) { status('offline'); return; } // the 'online' event will call us
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-    const sock = new WebSocket(`${proto}://${location.host}/ws?court=${encodeURIComponent(court)}&role=${role}${query ? '&' + query : ''}`);
+    const sock = new WebSocket(`${proto}://${location.host}${sitePrefix()}/ws?court=${encodeURIComponent(court)}&role=${role}${query ? '&' + query : ''}`);
     ws = sock;
     if (state !== 'offline') queueMicrotask(() => status('connecting'));
     sock.onopen = () => {
