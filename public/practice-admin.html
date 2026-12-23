@@ -6,7 +6,10 @@
     <h1>Practice schedule (Mon–Thu, every week)</h1>
     <p class="hint">Basketball: 1-hour slots in each night's hours; a team keeps one court all season. Cheer: default evening time plus optional per-squad exception times (e.g. Spirit Squad 6:30–7:30 PM).</p>
   </div>
-  <a class="button sm" href="/admin">← Admin</a>
+  <span>
+    <a class="button sm" href="/admin/guides" target="_blank" rel="noopener" data-root-href="/admin/guides">User Guides ↗</a>
+    <a class="button sm" href="/admin" data-root-href="/admin">← Admin</a>
+  </span>
 </header>
 
 <section class="card pa-blackouts" aria-labelledby="blackouts-heading">
@@ -34,4 +37,9 @@
 <ul id="errors" class="errors"></ul>
 <p class="hint">Practice TVs: <a href="/practice/basketball" target="_blank" rel="noopener">/practice/basketball ↗</a> ·
 <a href="/practice/cheer" target="_blank" rel="noopener">/practice/cheer ↗</a></p>
-<script type="module" src="/practice-admin.js"></script></body></html>
+<script type="module" src="/practice-admin.js"></script>
+<script>
+  const root = location.pathname.startsWith('/upwardbasketballscores') ? '/upwardbasketballscores' : '';
+  if (root) document.querySelectorAll('[data-root-href]').forEach((el) => el.setAttribute('href', root + el.getAttribute('data-root-href')));
+</script>
+</body></html>

@@ -8,6 +8,8 @@ COPY src ./src
 COPY test ./test
 COPY public ./public
 COPY data/season-2027 ./data/season-2027
+COPY docs/user-guides ./docs/user-guides
+COPY docs/testing ./docs/testing
 RUN npx tsc -p . && node --test dist/test/*.test.js
 
 FROM node:20-alpine
@@ -18,6 +20,9 @@ COPY package*.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /app/dist ./dist
 COPY public ./public
+# User-guide PDFs served at /guides/*.pdf (Admin → User Guides). HTML sources stay out of the image.
+COPY docs/user-guides/UpwardScoreboard-Admin-Guide.pdf docs/user-guides/UpwardScoreboard-Game-Day-Guide.pdf docs/user-guides/UpwardScoreboard-Keeping-Score-Guide.pdf ./docs/user-guides/
+COPY docs/testing/UpwardScoreboard-Gym-Test-Checklist.pdf ./docs/testing/
 # Mascot logos only (~10 MB); the contact sheets stay out of the image.
 COPY deliverables/logos/manifest.json deliverables/logos/manifest-2027.json ./deliverables/logos/
 COPY deliverables/logos/teams ./deliverables/logos/teams

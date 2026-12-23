@@ -15,6 +15,7 @@ import { Limiter } from './limits.js';
 import { GAME_MINUTES, parseConflicts, normalizeGrade, normalizeDivision, gradeOrder, gradeMismatch, sideOf, normalizeGender, genderMismatch, divisionLabel, isScoreHiddenGrade, scheduleWarnings, resolveScheduleDay, scheduleQueryGiven, defaultScheduleDay, localDate, LEAGUE_TZ, WarnGame, hourSlot, cheerSlotWarnings, gameTimeErrors, isIsoDate, isFullCourtGame } from './schedule.js';
 import { HttpError, decodeLogo, safeLogoUrl } from './logo.js';
 import { logoFile, loadLogos, formatReport } from './logo-files.js';
+import { guideFile } from './guides.js';
 import { seedSeason, SeasonRefusedError } from './seed-season.js';
 import { teamLocker, cheerLocker } from './season-config.js';
 import { loadPractice, loadPracticeRange, loadPracticeBlackouts, setPracticeBlackout, deletePracticeBlackout, validatePractice, savePractice, droppedSlots, practiceDisplayOf } from './practice.js';
@@ -861,7 +862,7 @@ function attachWs(server: http.Server) {
 }
 
 // ---------------------------------------------------------------- http
-const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.woff2': 'font/woff2', '.woff': 'font/woff', '.txt': 'text/plain; charset=utf-8' };
+const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.woff2': 'font/woff2', '.woff': 'font/woff', '.txt': 'text/plain; charset=utf-8', '.pdf': 'application/pdf' };
 
 function json(res: http.ServerResponse, code: number, body: unknown, headers: Record<string, string> = {}) {
   res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store', ...SEC_HEADERS, ...headers });
@@ -2207,8 +2208,11 @@ function csvOut(res: http.ServerResponse, name: string, body: string) {
 
 const PAGES: [RegExp, string][] = [
   [/^\/$/, 'index.html'], [/^\/admin\/?$/, 'admin.html'],
+  // Legacy /upwardbasketballscores/admin must be listed before the <slug> TV rule, which would otherwise treat "admin" as a court.
+  [/^\/upwardbasketballscores\/admin\/?$/, 'admin.html'],
+  [/^\/(?:upwardbasketballscores\/)?admin\/guides\/?$/, 'guides.html'],
   // Practice TVs (Mon–Thu): /upwardbasketballscores/practice/{cheer,basketball}, alias /practice/...; editor /admin/practice.
-  [/^\/(?:upwardbasketballscores\/)?practice\/(?:cheer|basketball)\/?$/, 'practice.html'], [/^\/admin\/practice\/?$/, 'practice-admin.html'],
+  [/^\/(?:upwardbasketballscores\/)?practice\/(?:cheer|basketball)\/?$/, 'practice.html'], [/^\/(?:upwardbasketballscores\/)?admin\/practice\/?$/, 'practice-admin.html'],
   // Lobby TV (live + next per court, cheer per slot, lockers, coaches): /upwardbasketballscores/lobby, alias /lobby.
   // Before the <slug>court rule. The old full-day schedule screen (/schedule) was retired 2026-10-20 and 404s.
   // Lobby TV v2 (live + next per court, cheer per slot, lockers, coaches): /upwardbasketballscores/lobby, alias /lobby.
@@ -2276,6 +2280,19 @@ const server = http.createServer(async (req, res) => {
       if (!r?.logo_data || !['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(r.logo_mime)) { res.writeHead(404); return res.end(); }
       res.writeHead(200, secHeaders(req, { 'content-type': r.logo_mime, 'cache-control': 'public, max-age=60', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" }));
       return res.end(r.logo_data);
+    }
+    // User guides (docs/user-guides + gym test checklist): allowlisted PDFs, opened from Admin.
+    if (u.pathname.startsWith('/guides/')) {
+      const g = guideFile(u.pathname);
+      if (!g) { res.writeHead(404, secHeaders(req, { 'content-type': 'text/plain' })); return res.end('Not found'); }
+      const st = fs.statSync(g.full);
+      res.writeHead(200, secHeaders(req, {
+        'content-type': 'application/pdf',
+        'content-length': String(st.size),
+        'content-disposition': `inline; filename="${g.download}"`,
+        'cache-control': 'no-cache',
+      }));
+      return pipeFile(g.full, res);
     }
     // Mascot logos (deliverables/logos): immutable-ish static PNGs, cached a day.
     if (u.pathname.startsWith('/team-logos/')) {

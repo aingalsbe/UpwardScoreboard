@@ -1,6 +1,7 @@
 /* Practice schedule & blackout editor (dark theme, high contrast). */
 .practice-admin { max-width: 1120px; margin: 0 auto; padding: 16px; }
 .pa-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+.pa-head > span { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .pa-head h1 { margin: 0 0 4px; }
 .hint { color: #aab0c6; font-size: 14px; margin: 4px 0 10px; }
 .tabs { display: flex; gap: 8px; margin: 14px 0 10px; flex-wrap: wrap; }

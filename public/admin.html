@@ -20,9 +20,10 @@
       <nav>
         <a href="#today" class="tab">Today</a><a href="#teams" class="tab">Teams</a><a href="#courts" class="tab">Courts</a>
         <a href="#schedule" class="tab">Schedule</a><a href="#cheer" class="tab">Cheer</a><a href="#data" class="tab">Import / Export</a>
-        <a href="/admin/practice" data-bind="practice-link">Practice (Mon–Thu)</a>
-        <a href="/lobby" target="_blank" rel="noopener" data-bind="lobby-link">Lobby TV ↗</a>
-        <a href="/" class="tab-sub">Venue Hub</a>
+        <a href="/admin/practice" data-bind="practice-link" data-root-href="/admin/practice">Practice (Mon–Thu)</a>
+        <a href="/lobby" target="_blank" rel="noopener" data-bind="lobby-link" data-root-href="/lobby">Lobby TV ↗</a>
+        <a href="/admin/guides" target="_blank" rel="noopener" data-root-href="/admin/guides">User Guides ↗</a>
+        <a href="/" class="tab-sub" data-root-href="/">Venue Hub</a>
         <button id="logout" class="link">Log out</button>
       </nav>
     </header>
@@ -189,6 +190,10 @@
   </div>
   <script src="/contrast.js"></script>
   <script type="module" src="/admin.js"></script>
+  <script>
+    const root = location.pathname.startsWith('/upwardbasketballscores') ? '/upwardbasketballscores' : '';
+    if (root) document.querySelectorAll('[data-root-href]').forEach((el) => el.setAttribute('href', root + el.getAttribute('data-root-href')));
+  </script>
 <dialog id="resched-dlg" class="resched">
   <form id="resched-form" method="dialog">
     <h3 id="resched-title">Reschedule</h3>
