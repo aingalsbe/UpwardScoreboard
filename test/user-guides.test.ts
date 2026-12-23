@@ -49,6 +49,8 @@ test('Admin HTML links to User Guides; guides page lists the four PDFs', { skip:
   assert.match(kiosk, /Guided Access/);
   assert.match(kiosk, /Switch court/);
   assert.match(kiosk, /Full Court/);
+  assert.match(kiosk, /iPadOS 16\.4/);
+  assert.match(kiosk, /Auto-Lock/);
 });
 
 const BASE_URL = process.env.TEST_DATABASE_URL || '';
@@ -96,6 +98,11 @@ test('server: User Guides page and PDFs on root and legacy prefixes', { skip: sk
     assert.match(body, /Add to Home Screen/);
     assert.match(body, /Guided Access/);
     assert.match(body, /triple-click/i);
+    assert.match(body, /iPadOS 16\.4/);
+    if (p.startsWith('/upwardbasketballscores')) {
+      assert.match(body, /href="\/upwardbasketballscores\/admin\/guides"/);
+      assert.equal(body.includes('/upwardbasketballscores/upwardbasketballscores/'), false, p);
+    }
   }
 
   const adminHtml = await (await fetch(BASE + '/admin')).text();

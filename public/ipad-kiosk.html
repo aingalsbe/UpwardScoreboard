@@ -59,6 +59,7 @@
       <li><strong>Lock:</strong> open the Home Screen scorer, triple-click, tap Start.</li>
       <li><strong>Unlock:</strong> triple-click, enter the Guided Access passcode, tap End.</li>
       <li>Leave Auto-Lock on Never, or keep the scorer in the foreground. The scorer asks the iPad to keep the screen awake.</li>
+      <li>Screen Wake Lock needs <strong>iPadOS 16.4 or newer</strong>. On older iPads, set <strong>Settings → Display &amp; Brightness → Auto-Lock → Never</strong>.</li>
       <li>If someone leaves Guided Access, reopen the Home Screen icon and lock it again. Do not score from a Safari tab.</li>
     </ul>
 
@@ -78,9 +79,5 @@
       <li>Keep the Home Screen icons for the next game day. You do not need to add them again unless an icon is deleted.</li>
     </ul>
   </main>
-  <script>
-    const root = location.pathname.startsWith('/upwardbasketballscores') ? '/upwardbasketballscores' : '';
-    if (root) document.querySelectorAll('[data-root-href]').forEach((el) => el.setAttribute('href', root + el.getAttribute('data-root-href')));
-  </script>
 </body>
 </html>

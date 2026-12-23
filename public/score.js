@@ -417,14 +417,15 @@ function tick() {
 requestAnimationFrame(tick);
 // Keep the screen awake on iPads/phones. Re-acquire after sleep/tab hide; ignore unsupported browsers.
 if ('wakeLock' in navigator) {
-  let wakeSentinel = null;
+  let wakeSentinel = null, wakePending = false;
   const lock = () => {
-    if (document.hidden) return;
+    if (document.hidden || wakePending) return;
     if (wakeSentinel && !wakeSentinel.released) return;
+    wakePending = true;
     navigator.wakeLock.request('screen').then((s) => {
       wakeSentinel = s;
       s.addEventListener('release', () => { if (wakeSentinel === s) wakeSentinel = null; });
-    }).catch(() => {});
+    }).catch(() => {}).finally(() => { wakePending = false; });
   };
   lock();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) lock(); });

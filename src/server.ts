@@ -2214,16 +2214,29 @@ function unprefixed(p: string): string | null {
 }
 function prefixRootUrls(html: string, prefix: string): string {
   if (!prefix) return html;
-  return html.replace(/\b(href|src|action)=("|')\/(?!\/)/g, `$1=$2${prefix}/`);
+  // Require start/whitespace so data-root-href / data-root-src are left alone.
+  return html.replace(/(^|[\s])(href|src|action)=("|')\/(?!\/)/g, `$1$2=$3${prefix}/`);
 }
-function prefixedManifest(raw: string, prefix: string): string {
-  if (!prefix) return raw;
-  const man = JSON.parse(raw) as { id?: string; start_url?: string; scope?: string; icons?: { src: string }[] };
-  const pref = (p: string) => (p === '/' ? `${prefix}/` : p.startsWith('/') ? prefix + p : p);
-  if (man.id) man.id = pref(man.id);
-  if (man.start_url) man.start_url = pref(man.start_url);
-  if (man.scope) man.scope = pref(man.scope);
-  for (const icon of man.icons || []) icon.src = pref(icon.src);
+const COURT_APP: Record<string, { name: string; short: string }> = {
+  west: { name: 'Upward West', short: 'Upward West' },
+  east: { name: 'Upward East', short: 'Upward East' },
+  full: { name: 'Upward Full', short: 'Upward Full' },
+};
+function prefixedManifest(raw: string, prefix: string, court?: string): string {
+  const man = JSON.parse(raw) as { id?: string; name?: string; short_name?: string; start_url?: string; scope?: string; icons?: { src: string }[] };
+  const pref = (p: string) => (p === '/' ? `${prefix}/` : p.startsWith('/') ? `${prefix}${p}` : p);
+  if (court && COURT_APP[court]) {
+    man.id = `/score/${court}`;
+    man.start_url = `/score/${court}`;
+    man.name = COURT_APP[court].name;
+    man.short_name = COURT_APP[court].short;
+  }
+  if (prefix) {
+    if (man.id) man.id = pref(man.id);
+    if (man.start_url) man.start_url = pref(man.start_url);
+    if (man.scope) man.scope = pref(man.scope);
+    for (const icon of man.icons || []) icon.src = pref(icon.src);
+  }
   return JSON.stringify(man);
 }
 
@@ -2317,6 +2330,14 @@ const server = http.createServer(async (req, res) => {
     }
     // Retired full-day schedule screen: 404 like any unknown path (the /upwardbasketballscores/<slug> TV rule would match it).
     if (/^\/(upwardbasketballscores\/)?schedule\/?$/.test(u.pathname)) { res.writeHead(404, secHeaders(req, { 'content-type': 'text/plain' })); return res.end('Not found'); }
+    const courtMan = /^\/manifest-(west|east|full)\.webmanifest$/.exec(u.pathname);
+    if (courtMan) {
+      const body = prefixedManifest(fs.readFileSync(path.join(PUBLIC_DIR, 'manifest.webmanifest'), 'utf8'), legacyPrefix, courtMan[1]);
+      const etag = `"m-${crypto.createHash('sha1').update(body).digest('base64url').slice(0, 16)}"`;
+      const hdr = secHeaders(req, { 'content-type': 'application/manifest+json', 'cache-control': 'no-cache', etag });
+      if (req.headers['if-none-match'] === etag) { res.writeHead(304, hdr); return res.end(); }
+      res.writeHead(200, hdr); return res.end(body);
+    }
     const page = PAGES.find(([re]) => re.test(u.pathname));
     let file = page ? page[1] : u.pathname.replace(/^\/+/, '');
     const full = path.resolve(PUBLIC_DIR, file);
@@ -2327,6 +2348,13 @@ const server = http.createServer(async (req, res) => {
     if (ext === '.html') {
       let html = fs.readFileSync(full, 'utf8').replace('</head>', `${seasonStyle()}</head>`);
       if (!season.festive) html = html.replace(/<html(\b[^>]*)>/i, '<html$1 data-calm="true">');
+      if (file === 'score.html') {
+        const court = /^\/score\/(west|east|full)\/?$/.exec(u.pathname)?.[1];
+        if (court) {
+          html = html.replaceAll('/manifest.webmanifest', `/manifest-${court}.webmanifest`);
+          html = html.replace('apple-mobile-web-app-title" content="Scorekeeper"', `apple-mobile-web-app-title" content="${COURT_APP[court].short}"`);
+        }
+      }
       if (file === 'score.html' || file === 'ipad-kiosk.html') html = prefixRootUrls(html, legacyPrefix);
       const etag = `"h-${crypto.createHash('sha1').update(html).digest('base64url').slice(0, 16)}"`;
       const hdr = secHeaders(req, { 'content-type': MIME[ext], 'cache-control': 'no-cache, must-revalidate', etag });

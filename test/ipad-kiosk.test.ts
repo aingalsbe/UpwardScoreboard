@@ -23,6 +23,7 @@ test('score.html is an iPad Home Screen web app with kiosk viewport and court sw
   assert.match(html, /apple-mobile-web-app-status-bar-style" content="black-translucent"/);
   assert.match(html, /apple-mobile-web-app-title" content="Scorekeeper"/);
   assert.match(html, /rel="manifest" href="\/manifest.webmanifest"/);
+  assert.match(html, /data-root-href="\/manifest.webmanifest"/);
   assert.match(html, /rel="apple-touch-icon" href="\/icons\/apple-touch-icon.png"/);
   assert.match(html, /viewport-fit=cover/);
   assert.match(html, /user-scalable=no/);
@@ -34,6 +35,7 @@ test('score.html is an iPad Home Screen web app with kiosk viewport and court sw
   const js = fs.readFileSync(path.join(PUB, 'score.js'), 'utf8');
   assert.match(js, /switchCourt/);
   assert.match(js, /wakeLock/);
+  assert.match(js, /wakePending/);
   assert.match(js, /visibilitychange/);
   assert.match(js, /gesturestart/);
   const css = fs.readFileSync(path.join(PUB, 'score.css'), 'utf8');
@@ -111,6 +113,20 @@ test('server: manifest, icons, scorekeeper PWA tags, wake-lock policy, both pref
       assert.equal(buf.subarray(0, 4).toString('binary'), '\x89PNG');
     }
 
+    for (const court of ['west', 'east', 'full'] as const) {
+      const manRes = await fetch(`${BASE}${prefix}/manifest-${court}.webmanifest`);
+      assert.equal(manRes.status, 200, `${prefix}/manifest-${court}.webmanifest`);
+      assert.match(manRes.headers.get('content-type') || '', /manifest\+json|application\/json/);
+      const courtMan = await manRes.json() as any;
+      const start = `${prefix}/score/${court}`;
+      assert.equal(courtMan.start_url, start, `${prefix} ${court} start_url`);
+      assert.equal(courtMan.id, start, `${prefix} ${court} id`);
+      assert.equal(courtMan.scope, prefix ? `${prefix}/` : '/');
+      assert.equal(courtMan.display, 'standalone');
+      assert.equal(courtMan.short_name, court === 'west' ? 'Upward West' : court === 'east' ? 'Upward East' : 'Upward Full');
+      assert.ok(courtMan.icons.every((i: any) => String(i.src).startsWith(prefix || '/')));
+    }
+
     const score = await fetch(`${BASE}${prefix}/score/west`);
     const html = await score.text();
     assert.equal(score.status, 200, `${prefix}/score/west`);
@@ -118,13 +134,26 @@ test('server: manifest, icons, scorekeeper PWA tags, wake-lock policy, both pref
     assert.match(html, /Switch court/);
     assert.match(score.headers.get('permissions-policy') || '', /screen-wake-lock=\(self\)/);
     if (prefix) {
-      assert.match(html, /href="\/upwardbasketballscores\/manifest.webmanifest"/);
+      assert.match(html, /href="\/upwardbasketballscores\/manifest-west.webmanifest"/);
+      assert.match(html, /data-root-href="\/manifest-west.webmanifest"/);
+      assert.equal(html.includes('data-root-href="/upwardbasketballscores/'), false, 'data-root-href is not server-prefixed');
       assert.match(html, /href="\/upwardbasketballscores\/score.css"/);
       assert.match(html, /src="\/upwardbasketballscores\/score.js"/);
+      assert.match(html, /apple-mobile-web-app-title" content="Upward West"/);
     } else {
-      assert.match(html, /href="\/manifest.webmanifest"/);
+      assert.match(html, /href="\/manifest-west.webmanifest"/);
     }
   }
+
+  const kiosk = await fetch(BASE + '/upwardbasketballscores/guides/ipad-kiosk');
+  const kioskHtml = await kiosk.text();
+  assert.equal(kiosk.status, 200);
+  assert.match(kioskHtml, /href="\/upwardbasketballscores\/admin\/guides"/);
+  assert.match(kioskHtml, /href="\/upwardbasketballscores\/admin"/);
+  assert.equal(kioskHtml.includes('/upwardbasketballscores/upwardbasketballscores/'), false, 'legacy kiosk links are not double-prefixed');
+  assert.match(kioskHtml, /data-root-href="\/admin\/guides"/);
+  assert.match(kioskHtml, /iPadOS 16\.4/);
+  assert.equal((await fetch(BASE + '/upwardbasketballscores/admin/guides')).status, 200);
 
   const tv = await fetch(BASE + '/westcourt');
   assert.equal(tv.status, 200);
