@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>iPad Scorer Kiosk Setup · Upward Basketball and Cheer</title>
+  <link rel="stylesheet" href="/admin.css">
+  <script src="/season.js"></script>
+  <style>
+    .kiosk-guide { max-width: 760px; }
+    .kiosk-guide h2 { margin-top: 28px; }
+    .kiosk-guide ol, .kiosk-guide ul { padding-left: 1.3em; }
+    .kiosk-guide li { margin: 8px 0; }
+    .kiosk-guide .note { background: #171c2e; border: 1px solid #2a3150; border-radius: 12px; padding: 12px 14px; }
+    .kiosk-guide code { white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <main class="wrap kiosk-guide">
+    <header class="bar">
+      <div>
+        <h1>🏀 iPad Scorer Kiosk Setup</h1>
+        <p class="muted" style="margin:4px 0 0">Home Screen web app + Guided Access for game-day scorekeeper iPads.</p>
+      </div>
+      <nav>
+        <a href="/admin/guides" data-root-href="/admin/guides">← User Guides</a>
+        <a href="/admin" data-root-href="/admin">Admin</a>
+      </nav>
+    </header>
+
+    <p class="note">Game day uses <strong>2 iPads</strong>: one on <strong>West Court</strong> and one on <strong>East Court</strong>. When full-court games start, one of those iPads switches to <strong>Full Court</strong>. Keep each iPad in the Home Screen app with Guided Access so volunteers and kids cannot leave the scorer.</p>
+
+    <h2>1. Add the scorer to the Home Screen</h2>
+    <ol>
+      <li>Charge both iPads and join the gym Wi-Fi.</li>
+      <li>Open <strong>Safari</strong> (not Chrome) to the court page:
+        <ul>
+          <li>West iPad: <code>https://upward.hipfog.com/score/west</code></li>
+          <li>East iPad: <code>https://upward.hipfog.com/score/east</code></li>
+        </ul>
+        The older <code>/upwardbasketballscores/score/west</code> links also work.
+      </li>
+      <li>Tap the <strong>Share</strong> button, then <strong>Add to Home Screen</strong>. Name it <em>West Score</em> or <em>East Score</em> and tap <strong>Add</strong>.</li>
+      <li>Close Safari. Open the new Home Screen icon. The scorer should fill the screen with no address bar or tabs.</li>
+      <li>Enter the court PIN (or scan this week's QR code) and confirm the header says the right court.</li>
+    </ol>
+
+    <h2>2. Turn on Guided Access</h2>
+    <ol>
+      <li>Open <strong>Settings → Accessibility → Guided Access</strong> and turn it on.</li>
+      <li>Tap <strong>Passcode Settings → Set Guided Access Passcode</strong>. Use a staff passcode the score table can remember. Do not use the iPad unlock code if kids might see it.</li>
+      <li>Optional: turn on <strong>Accessibility Shortcut</strong> so triple-click starts Guided Access.</li>
+      <li>Open the Home Screen scorer app, then <strong>triple-click</strong> the top button (or Home button on older iPads).</li>
+      <li>Tap <strong>Start</strong>. The iPad is now locked to the scorer.</li>
+    </ol>
+
+    <h2>3. Lock and unlock on game day</h2>
+    <ul>
+      <li><strong>Lock:</strong> open the Home Screen scorer, triple-click, tap Start.</li>
+      <li><strong>Unlock:</strong> triple-click, enter the Guided Access passcode, tap End.</li>
+      <li>Leave Auto-Lock on Never, or keep the scorer in the foreground. The scorer asks the iPad to keep the screen awake.</li>
+      <li>If someone leaves Guided Access, reopen the Home Screen icon and lock it again. Do not score from a Safari tab.</li>
+    </ul>
+
+    <h2>4. Switch one iPad to Full Court</h2>
+    <ol>
+      <li>Stay inside the Home Screen app. Guided Access can stay on.</li>
+      <li>Tap <strong>Switch court</strong> in the scorer header (or the West / East / Full buttons on the PIN screen).</li>
+      <li>Confirm the switch. A loaded game asks you to confirm so a mid-game tap does not leave the court.</li>
+      <li>Enter the <strong>Full Court PIN</strong> if this iPad is not already signed in there.</li>
+      <li>The other iPad stays on its half court. After full-court games, switch back the same way.</li>
+    </ol>
+
+    <h2>5. After the last game</h2>
+    <ul>
+      <li>Triple-click and end Guided Access.</li>
+      <li>Sign out of the scorer if the iPad is leaving the gym.</li>
+      <li>Keep the Home Screen icons for the next game day. You do not need to add them again unless an icon is deleted.</li>
+    </ul>
+  </main>
+  <script>
+    const root = location.pathname.startsWith('/upwardbasketballscores') ? '/upwardbasketballscores' : '';
+    if (root) document.querySelectorAll('[data-root-href]').forEach((el) => el.setAttribute('href', root + el.getAttribute('data-root-href')));
+  </script>
+</body>
+</html>

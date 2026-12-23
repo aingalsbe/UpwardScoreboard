@@ -1,9 +1,11 @@
 // Scorekeeper controller logic. Sends intent commands; the server applies them and
 // broadcasts the authoritative state back. Look & feel lives in score.css.
-import { connect, courtFromPath, displayNow, clockMs, fmtClock, periodLabel, bindText } from './common.js';
+import { connect, courtFromPath, sitePrefix, displayNow, clockMs, fmtClock, periodLabel, bindText } from './common.js';
 
 const court = courtFromPath();
 const $ = (s) => document.querySelector(s);
+const COURT_LABEL = { west: 'West', east: 'East', full: 'Full' };
+const SCORE_COURTS = ['west', 'east', 'full'];
 const root = document.documentElement;
 const SESSION_KEY = `sb-session-${court}`;   // court-scoped session token (12 h) issued after a correct PIN
 const PENDING_KEY = `sb-pending-${court}`;   // unsent taps survive closing/reloading the page (QA #6)
@@ -31,7 +33,7 @@ const conn = connect({
   onStatus: (st) => {
     root.dataset.conn = st;
     // Also on each screen root (picker, resume, done, dialogs in the top layer, PIN gate), so CSS can dim them offline.
-    for (const id of ['picker', 'resume', 'done', 'confirm-dialog', 'clock-dialog', 'pin-gate', 'app']) { const el = document.getElementById(id); if (el) el.dataset.conn = st; }
+    for (const id of ['picker', 'resume', 'done', 'confirm-dialog', 'court-dialog', 'clock-dialog', 'pin-gate', 'app']) { const el = document.getElementById(id); if (el) el.dataset.conn = st; }
     if (st !== 'online') authed = false; // each new socket must re-authenticate before we send
     if (st === 'online') authenticate();
     render();
@@ -192,6 +194,41 @@ $('#sign-out').addEventListener('click', () => {
   authed = false;
   showGate('Signed out. Scan a court QR code or enter the PIN to sign back in.', 'info');
 });
+
+function markCourtButtons() {
+  document.querySelectorAll('[data-court]').forEach((b) => {
+    if (b.dataset.court === court) b.setAttribute('aria-current', 'true');
+    else b.removeAttribute('aria-current');
+  });
+}
+function scoreUrl(slug) {
+  return `${sitePrefix()}/score/${encodeURIComponent(slug)}`;
+}
+async function switchCourt(slug) {
+  if (!SCORE_COURTS.includes(slug) || slug === court) return;
+  const dest = COURT_LABEL[slug] || slug;
+  const here = snap?.court?.name || COURT_LABEL[court] || court;
+  const live = root.dataset.view === 'game' || root.dataset.view === 'resume';
+  const pendingNote = pending.size ? ` ${pending.size} tap${pending.size === 1 ? '' : 's'} ${pending.size === 1 ? 'is' : 'are'} still sending.` : '';
+  const text = live
+    ? `A game is loaded on ${here} Court. Switch this iPad to ${dest} Court?${pendingNote}`
+    : `Switch this iPad to ${dest} Court? You will enter that court's PIN if this iPad is not already signed in there.${pendingNote}`;
+  if (!(await confirmBox(text, `Switch to ${dest}`, 'switch'))) return;
+  location.assign(scoreUrl(slug));
+}
+function openCourtDialog() {
+  const d = $('#court-dialog');
+  markCourtButtons();
+  if (d?.showModal) d.showModal();
+}
+$('#switch-court')?.addEventListener('click', openCourtDialog);
+$('#court-cancel')?.addEventListener('click', () => { const d = $('#court-dialog'); if (d?.open) d.close(); });
+document.querySelectorAll('[data-court]').forEach((b) => b.addEventListener('click', () => {
+  const d = $('#court-dialog');
+  if (d?.open) d.close();
+  switchCourt(b.dataset.court);
+}));
+markCourtButtons();
 
 $('#complete-game').addEventListener('click', async () => {
   const g = snap?.game; if (!g) return;
@@ -378,14 +415,23 @@ function tick() {
   requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);
-// Keep the screen awake on iPads/phones (also retry on first pointer gesture for iOS Safari).
+// Keep the screen awake on iPads/phones. Re-acquire after sleep/tab hide; ignore unsupported browsers.
 if ('wakeLock' in navigator) {
   let wakeSentinel = null;
   const lock = () => {
+    if (document.hidden) return;
     if (wakeSentinel && !wakeSentinel.released) return;
-    navigator.wakeLock.request('screen').then((s) => { wakeSentinel = s; }).catch(() => {});
+    navigator.wakeLock.request('screen').then((s) => {
+      wakeSentinel = s;
+      s.addEventListener('release', () => { if (wakeSentinel === s) wakeSentinel = null; });
+    }).catch(() => {});
   };
   lock();
-  document.addEventListener('visibilitychange', () => !document.hidden && lock());
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) lock(); });
   window.addEventListener('pointerdown', lock, { passive: true });
 }
+
+// Scorer-table kiosk: block pinch-zoom and iOS gesture zoom without slowing button taps.
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+document.addEventListener('gesturechange', (e) => e.preventDefault());
+document.addEventListener('dblclick', (e) => e.preventDefault());

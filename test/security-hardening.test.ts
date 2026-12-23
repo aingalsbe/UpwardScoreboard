@@ -127,6 +127,7 @@ test('server: headers, CF IP login cap, court PIN cap, logout/PIN revocation, QR
   assert.match(health.headers.get('content-security-policy-report-only') || '', /default-src 'self'/);
   assert.match(health.headers.get('permissions-policy') || '', /camera=\(\)/);
   assert.match(health.headers.get('permissions-policy') || '', /microphone=\(\)/);
+  assert.match(health.headers.get('permissions-policy') || '', /screen-wake-lock=\(self\)/);
   assert.equal(health.headers.get('content-security-policy'), null, 'CSP is report-only');
 
   const page = await fetch(BASE + '/admin');

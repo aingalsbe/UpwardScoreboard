@@ -838,7 +838,7 @@ function attachWs(server: http.Server) {
 }
 
 // ---------------------------------------------------------------- http
-const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.woff2': 'font/woff2', '.woff': 'font/woff', '.txt': 'text/plain; charset=utf-8', '.pdf': 'application/pdf' };
+const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2', '.woff': 'font/woff', '.txt': 'text/plain; charset=utf-8', '.pdf': 'application/pdf' };
 
 function json(res: http.ServerResponse, code: number, body: unknown, headers: Record<string, string> = {}) {
   res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store', ...SEC_HEADERS, ...headers });
@@ -2188,6 +2188,7 @@ const PAGES: [RegExp, string][] = [
   // Legacy /upwardbasketballscores/admin must be listed before the <slug> TV rule, which would otherwise treat "admin" as a court.
   [/^\/upwardbasketballscores\/admin\/?$/, 'admin.html'],
   [/^\/(?:upwardbasketballscores\/)?admin\/guides\/?$/, 'guides.html'],
+  [/^\/(?:upwardbasketballscores\/)?guides\/ipad-kiosk\/?$/, 'ipad-kiosk.html'],
   // Practice TVs (Mon–Thu): /upwardbasketballscores/practice/{cheer,basketball}, alias /practice/...; editor /admin/practice.
   [/^\/(?:upwardbasketballscores\/)?practice\/(?:cheer|basketball)\/?$/, 'practice.html'], [/^\/(?:upwardbasketballscores\/)?admin\/practice\/?$/, 'practice-admin.html'],
   // Lobby TV (live + next per court, cheer per slot, lockers, coaches): /upwardbasketballscores/lobby, alias /lobby.
@@ -2211,6 +2212,20 @@ function unprefixed(p: string): string | null {
   if (p === LEGACY_PREFIX || p === LEGACY_PREFIX + '/') return '/';
   return p.startsWith(LEGACY_PREFIX + '/') ? p.slice(LEGACY_PREFIX.length) : null;
 }
+function prefixRootUrls(html: string, prefix: string): string {
+  if (!prefix) return html;
+  return html.replace(/\b(href|src|action)=("|')\/(?!\/)/g, `$1=$2${prefix}/`);
+}
+function prefixedManifest(raw: string, prefix: string): string {
+  if (!prefix) return raw;
+  const man = JSON.parse(raw) as { id?: string; start_url?: string; scope?: string; icons?: { src: string }[] };
+  const pref = (p: string) => (p === '/' ? `${prefix}/` : p.startsWith('/') ? prefix + p : p);
+  if (man.id) man.id = pref(man.id);
+  if (man.start_url) man.start_url = pref(man.start_url);
+  if (man.scope) man.scope = pref(man.scope);
+  for (const icon of man.icons || []) icon.src = pref(icon.src);
+  return JSON.stringify(man);
+}
 
 // Report-only CSP: pages still use a few inline scripts/styles (Venue Hub, Admin guides, season-vars).
 const CSP_REPORT_ONLY = [
@@ -2225,7 +2240,7 @@ const CSP_REPORT_ONLY = [
   "base-uri 'self'",
   "frame-ancestors 'self'",
 ].join('; ');
-const PERMISSIONS_POLICY = 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), magnetometer=(), gyroscope=(), accelerometer=()';
+const PERMISSIONS_POLICY = 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), magnetometer=(), gyroscope=(), accelerometer=(), screen-wake-lock=(self)';
 const SEC_HEADERS: Record<string, string> = {
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'no-referrer',
@@ -2253,6 +2268,7 @@ function pipeFile(filePath: string, res: http.ServerResponse) {
 
 const server = http.createServer(async (req, res) => {
   const u = new URL(req.url || '/', 'http://x');
+  const legacyPrefix = (u.pathname === LEGACY_PREFIX || u.pathname.startsWith(LEGACY_PREFIX + '/')) ? LEGACY_PREFIX : '';
   // Legacy prefix: prefixed pages match PAGES as before; anything else under the prefix is served as its clean path.
   if (!PAGES.some(([re]) => re.test(u.pathname)) && !/^\/upwardbasketballscores\/schedule\/?$/.test(u.pathname)) { const c = unprefixed(u.pathname); if (c) u.pathname = c; }
   try {
@@ -2279,7 +2295,8 @@ const server = http.createServer(async (req, res) => {
       return res.end(r.logo_data);
     }
     // User guides (docs/user-guides + gym test checklist): allowlisted PDFs, opened from Admin.
-    if (u.pathname.startsWith('/guides/')) {
+    // HTML kiosk guide lives at /guides/ipad-kiosk and is served from PAGES below.
+    if (u.pathname.startsWith('/guides/') && !PAGES.some(([re]) => re.test(u.pathname))) {
       const g = guideFile(u.pathname);
       if (!g) { res.writeHead(404, secHeaders(req, { 'content-type': 'text/plain' })); return res.end('Not found'); }
       const st = fs.statSync(g.full);
@@ -2310,10 +2327,18 @@ const server = http.createServer(async (req, res) => {
     if (ext === '.html') {
       let html = fs.readFileSync(full, 'utf8').replace('</head>', `${seasonStyle()}</head>`);
       if (!season.festive) html = html.replace(/<html(\b[^>]*)>/i, '<html$1 data-calm="true">');
+      if (file === 'score.html' || file === 'ipad-kiosk.html') html = prefixRootUrls(html, legacyPrefix);
       const etag = `"h-${crypto.createHash('sha1').update(html).digest('base64url').slice(0, 16)}"`;
       const hdr = secHeaders(req, { 'content-type': MIME[ext], 'cache-control': 'no-cache, must-revalidate', etag });
       if (req.headers['if-none-match'] === etag) { res.writeHead(304, hdr); return res.end(); }
       res.writeHead(200, hdr); return res.end(html);
+    }
+    if (ext === '.webmanifest') {
+      const body = prefixedManifest(fs.readFileSync(full, 'utf8'), legacyPrefix);
+      const etag = `"m-${crypto.createHash('sha1').update(body).digest('base64url').slice(0, 16)}"`;
+      const hdr = secHeaders(req, { 'content-type': MIME[ext], 'cache-control': 'no-cache', etag });
+      if (req.headers['if-none-match'] === etag) { res.writeHead(304, hdr); return res.end(); }
+      res.writeHead(200, hdr); return res.end(body);
     }
     const etag = `"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}"`;
     const hdr = secHeaders(req, { 'content-type': MIME[ext] || 'application/octet-stream', 'cache-control': 'no-cache', etag, 'last-modified': st.mtime.toUTCString() });

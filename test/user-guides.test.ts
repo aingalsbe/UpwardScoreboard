@@ -42,6 +42,13 @@ test('Admin HTML links to User Guides; guides page lists the four PDFs', { skip:
   }
   assert.match(guides, /target="_blank"/);
   assert.match(guides, /upwardbasketballscores/);
+  assert.match(guides, /href="\/guides\/ipad-kiosk"/);
+  assert.match(guides, /iPad Scorer Kiosk Setup/);
+  const kiosk = fs.readFileSync(path.join(PUB, 'ipad-kiosk.html'), 'utf8');
+  assert.match(kiosk, /Add to Home Screen/);
+  assert.match(kiosk, /Guided Access/);
+  assert.match(kiosk, /Switch court/);
+  assert.match(kiosk, /Full Court/);
 });
 
 const BASE_URL = process.env.TEST_DATABASE_URL || '';
@@ -78,6 +85,17 @@ test('server: User Guides page and PDFs on root and legacy prefixes', { skip: sk
     assert.ok(body.includes('User Guides'), p);
     assert.ok(body.includes('/guides/admin.pdf'), p);
     assert.ok(body.includes('Keeping Score Guide'), p);
+    assert.ok(body.includes('iPad Scorer Kiosk Setup'), p);
+  }
+
+  for (const p of ['/guides/ipad-kiosk', '/guides/ipad-kiosk/', '/upwardbasketballscores/guides/ipad-kiosk']) {
+    const r = await fetch(BASE + p);
+    const body = await r.text();
+    assert.equal(r.status, 200, p);
+    assert.match(r.headers.get('content-type') || '', /text\/html/);
+    assert.match(body, /Add to Home Screen/);
+    assert.match(body, /Guided Access/);
+    assert.match(body, /triple-click/i);
   }
 
   const adminHtml = await (await fetch(BASE + '/admin')).text();

@@ -6,8 +6,12 @@
    #confirm-dialog[data-kind], .pick[data-status], .status-badge[data-status]. */
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 html { --home-color: var(--season-light); --home-accent: var(--season-dark); --away-color: var(--season-dark); --away-accent: var(--season-light); /* SAGE: season vars */
-  --bg: #0f1320; --panel: #171c2e; --raised: #262d45; --line: #3a4262; --ink: #fff; --muted: #b9bfd3; --blue: #7cc4ff; --blue-bg: #13294a; }
-body { background: var(--bg); color: var(--ink); font-family: "DejaVu Sans", "Liberation Sans", Arial, sans-serif; padding: 12px; min-height: 100vh; user-select: none; overflow-x: hidden; }
+  --bg: #0f1320; --panel: #171c2e; --raised: #262d45; --line: #3a4262; --ink: #fff; --muted: #b9bfd3; --blue: #7cc4ff; --blue-bg: #13294a;
+  height: 100%; overscroll-behavior: none; touch-action: manipulation; -webkit-text-size-adjust: 100%; }
+body { background: var(--bg); color: var(--ink); font-family: "DejaVu Sans", "Liberation Sans", Arial, sans-serif;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  min-height: 100vh; min-height: 100dvh; user-select: none; -webkit-user-select: none; overflow-x: hidden; overscroll-behavior: none; touch-action: manipulation; }
+input, textarea { user-select: text; -webkit-user-select: text; }
 button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; }
 .btn { border-radius: 14px; background: var(--raised); font-weight: 700; padding: 14px 8px; text-align: center; min-height: 54px; transition: transform .05s, filter .1s; }
 .btn:active { transform: scale(.96); filter: brightness(1.25); }
@@ -40,6 +44,10 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 .hdr-btn:hover { filter: brightness(1.15); }
 .hdr-btn:active { transform: scale(.97); }
 .hdr-btn.sign-out { background: transparent; color: var(--muted); }
+.court-switch { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.court-pick { min-height: 44px; padding: 8px 14px; border-radius: 12px; background: var(--raised); color: var(--ink); border: 2px solid var(--line); font-weight: 800; }
+.court-pick[aria-current="true"] { background: #164428; border-color: #2c6b3c; color: #a6f4bb; }
+.pin-gate .court-switch { margin: 2px 0 4px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .pill.warn::before, [data-conn] .pill.conn { animation: none; } }
 
@@ -103,6 +111,15 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 .confirm-dialog[data-kind="complete"] form::before { content: "⚠ Lock the final score"; color: #ffc4a8; }
 .confirm-dialog[data-kind="unload"] form::before { content: "← Return to game list"; color: var(--blue); }
 .confirm-dialog[data-kind="period"] form::before { content: "⏱ Time remaining on clock"; color: #ffe08a; }
+.confirm-dialog[data-kind="switch"] form::before { content: "Switch court"; color: var(--blue); }
+.court-dialog { margin: auto; width: min(440px, calc(100vw - 32px)); border: 0; border-radius: 20px; padding: 0; background: var(--panel); color: var(--ink);
+  box-shadow: 0 0 0 2px var(--line), 0 24px 60px rgba(0,0,0,.6); }
+.court-dialog::backdrop { background: rgba(5,7,15,.78); }
+.court-dialog form { padding: 22px 18px 18px; display: flex; flex-direction: column; gap: 16px; }
+.court-dialog h3 { font-size: 15px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--blue); }
+.court-dlg-help { color: var(--muted); font-size: 15px; line-height: 1.4; }
+.court-dialog .court-switch { display: grid; grid-template-columns: 1fr; }
+.court-dialog .court-pick { min-height: 54px; font-size: 18px; }
 .confirm-text { font-size: 20px; font-weight: 800; line-height: 1.4; }
 .confirm-actions { display: flex; justify-content: space-between; gap: 16px; }
 .confirm-actions .btn { flex: 1; min-height: 54px; font-size: 18px; padding: 12px 10px; }
@@ -221,7 +238,7 @@ html.score-hidden .panel.team { padding: 12px 14px; justify-content: center; }
 
 /* ---------- iPad Landscape (>= 900px): Zero-scroll 3-column Home | Clock | Away + compact footer ---------- */
 @media (min-width: 900px) {
-  body { padding: 10px 14px; }
+  body { padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
   .hdr { margin-bottom: 8px; }
   .grid { grid-template-columns: 1fr 310px 1fr; gap: 10px; align-items: stretch; }
   .mid { order: 2; } .home { order: 1; } .away { order: 3; }

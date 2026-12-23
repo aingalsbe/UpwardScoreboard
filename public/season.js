@@ -58,7 +58,10 @@
   let backoff = 1000, ws = null;
   function open() {
     if (ws && ws.readyState <= 1) return;
-    try { ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?court=*&role=season`); } catch { return setTimeout(open, backoff); }
+    try {
+      const prefix = location.pathname === '/upwardbasketballscores' || location.pathname.startsWith('/upwardbasketballscores/') ? '/upwardbasketballscores' : '';
+      ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${prefix}/ws?court=*&role=season`);
+    } catch { return setTimeout(open, backoff); }
     ws.onopen = () => { backoff = 1000; };
     ws.onmessage = (e) => { try { const m = JSON.parse(e.data); if (m.kind === 'season') apply(m.season); } catch {} };
     ws.onclose = () => { setTimeout(open, backoff); backoff = Math.min(backoff * 2, 15000); };
