@@ -270,6 +270,11 @@ button[data-restore-game], button[data-restore-day] { background: transparent; c
 .schedule-form-wrap[open] > summary { margin-bottom: 12px; border-bottom: 1px solid #262d45; padding-bottom: 8px; }
 .tab-sub { padding: 8px 10px; color: #8890aa; text-decoration: none; font-size: 13px; }
 .tab-sub:hover { color: #fff; }
+.guides-cards { margin-top: 18px; }
+.guide-card { display: flex; flex-direction: column; gap: 8px; text-decoration: none; color: inherit; border: 1px solid #2a3150; }
+.guide-card:hover { border-color: #7cc4ff; }
+.guide-card h2 { margin: 0; font-size: 17px; }
+.guide-card .button { align-self: flex-start; margin-top: 4px; }
 
 /* Today court cards: live clock, period, presence badges */
 .court-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>User Guides · Upward Basketball and Cheer</title>
+  <link rel="stylesheet" href="/admin.css">
+  <script src="/season.js"></script>
+</head>
+<body>
+  <main class="wrap">
+    <header class="bar">
+      <div>
+        <h1>🏀 User Guides</h1>
+        <p class="muted" style="margin:4px 0 0">v1.1.1 PDFs served from this site — no Google Drive login needed.</p>
+      </div>
+      <nav>
+        <a href="/admin" data-root-href="/admin">← Admin</a>
+        <a href="/" class="tab-sub" data-root-href="/">Venue Hub</a>
+      </nav>
+    </header>
+    <div class="cards guides-cards">
+      <a class="card guide-card" href="/guides/admin.pdf" data-root-href="/guides/admin.pdf" target="_blank" rel="noopener">
+        <h2>Admin Guide</h2>
+        <p class="muted">Season setup, teams, schedule, courts, weekly QR codes, and Admin Today.</p>
+        <span class="button">Open PDF ↗</span>
+      </a>
+      <a class="card guide-card" href="/guides/game-day.pdf" data-root-href="/guides/game-day.pdf" target="_blank" rel="noopener">
+        <h2>Game Day Guide</h2>
+        <p class="muted">Venue Hub, court TVs, lobby, practice screens, and game-day flow.</p>
+        <span class="button">Open PDF ↗</span>
+      </a>
+      <a class="card guide-card" href="/guides/keeping-score.pdf" data-root-href="/guides/keeping-score.pdf" target="_blank" rel="noopener">
+        <h2>Keeping Score Guide</h2>
+        <p class="muted">Scorekeeper iPad / phone: PIN or QR, clock, scoring, and Game Complete.</p>
+        <span class="button">Open PDF ↗</span>
+      </a>
+      <a class="card guide-card" href="/guides/gym-test-checklist.pdf" data-root-href="/guides/gym-test-checklist.pdf" target="_blank" rel="noopener">
+        <h2>Gym Test Checklist</h2>
+        <p class="muted">Printable dress-rehearsal checklist for TVs, iPads, Admin, and cleanup.</p>
+        <span class="button">Open PDF ↗</span>
+      </a>
+    </div>
+  </main>
+  <script>
+    const root = location.pathname.startsWith('/upwardbasketballscores') ? '/upwardbasketballscores' : '';
+    if (root) document.querySelectorAll('[data-root-href]').forEach((el) => el.setAttribute('href', root + el.getAttribute('data-root-href')));
+  </script>
+</body>
+</html>

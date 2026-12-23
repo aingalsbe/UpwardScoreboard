@@ -21,6 +21,7 @@ One Node/TypeScript container + Postgres. See [docs/releases/v1.1.1-report.md](d
 | Venue Hub | https://upward.hipfog.com/ |
 | Admin | https://upward.hipfog.com/admin (password = `ADMIN_PASSWORD`) |
 | Admin — Practice schedule | https://upward.hipfog.com/admin/practice |
+| User Guides (PDFs) | https://upward.hipfog.com/admin/guides (also linked from Admin) |
 | Full Court (Scorekeeper / TV / Overlay) | https://upward.hipfog.com/score/full · https://upward.hipfog.com/fullcourt · https://upward.hipfog.com/fullcourt/overlay |
 | West Court (Scorekeeper / TV / Overlay) | https://upward.hipfog.com/score/west · https://upward.hipfog.com/westcourt · https://upward.hipfog.com/westcourt/overlay |
 | East Court (Scorekeeper / TV / Overlay) | https://upward.hipfog.com/score/east · https://upward.hipfog.com/eastcourt · https://upward.hipfog.com/eastcourt/overlay |
