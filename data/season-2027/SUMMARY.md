@@ -11,15 +11,15 @@ Bodies are signature only. All attachments were already CSV (no PDF/XLSX); signa
 - basketball-raw.txt, cheer-raw.txt (body + CSVs), *-email-body.txt, analysis.txt (computed stats)
 
 ## Basketball — 7 divisions, 52 teams (names match the 7 expected divisions; all girls teams use "Lady " prefix)
-- 1st-2nd Grade Boys: 12 teams: Knights (Heather Little); Lightning (Justin Pickens); Badgers (Karl Ploeger); Rangers (Brett Wood); Jaguars (Brad Ellis); Mustangs (Darren Hawkins); Bobcats (nan); Coyotes (David Fastnacht); Panthers (Christian Meyer); Grizzlies (Corbin Wheeler); Wolfpack (nan); Eagles (Kevin Juhl)
+- 1st-2nd Grade Boys: 12 teams: Knights (Heather Little); Lightning (Justin Pickens); Badgers (Karl Ploeger); Rangers (Brett Wood); Jaguars (Brad Ellis); Mustangs (Darren Hawkins); Bobcats (Jacob Moldrup); Coyotes (David Fastnacht); Panthers (Christian Meyer); Grizzlies (Corbin Wheeler); Wolfpack (Mark Truitt); Eagles (Kevin Juhl)
 - 1st-2nd Grade Girls: 4 teams: Lady Hawks (Sean Harmon); Lady Hurricanes (Heather  Mitchell); Lady Lobos (Kelsey Kempin); Lady Terrapins (Kevin  Shell)
-- 3rd-4th Grade Boys: 12 teams: Bulldogs (Ian Rothell); Cornhuskers (Deron Cherry); Longhorns (Wyatt Morgan); Tigers (David Swisher); Wildcats (Hayden Knight); Sooners (Jim Golightly); Tarheels (Paul Klingle); Jayhawks (Blake Hiestand); Raiders (nan); Buckeyes (nan); Wolverines (Jacob Albert); Aggies (Evan Belden)
+- 3rd-4th Grade Boys: 12 teams: Bulldogs (Ian Rothell); Cornhuskers (Deron Cherry); Longhorns (Wyatt Morgan); Tigers (David Swisher); Wildcats (Hayden Knight); Sooners (Jim Golightly); Tarheels (Paul Klingle); Jayhawks (Blake Hiestand); Raiders (Jeff Daniels); Buckeyes (Zach Taylor); Wolverines (Jacob Albert); Aggies (Evan Belden)
 - 3rd-4th Grade Girls: 6 teams: Lady Bearcats (Tami Crawshaw); Lady Sparks (Todd Bottorff); Lady Huskies (Dave MacLachlan); Lady Cardinals (Nathaniel Glidewell); Lady Clippers (Reagan Wittman); Lady Razorbacks (Jesse Kangas)
 - 5th-6th Grade Boys: 8 teams: Raptors (Wyatt Morgan); Rockets (Brian Chiles); Bucks (Eric Offill); Bulls (Tyler Dodds); Jazz (Dennis Nighswonger); Warriors (Dave Owen); Lakers (Taylor Prince); Suns (Jesse Kangas)
 - 5th-6th Grade Girls: 4 teams: Lady Gators (Mike Tilden); Lady Owls (Travis Daniel); Lady Monarchs (Kevin Juhl); Lady Fever (Brian Griffin)
 - Kindergarten: 6 teams: Bears (Erin  Friesen); Cowboys (Nick Greenlee); Mavericks (Megan McLaughlin); Rams (Bryan Taylor); Spartans (Brian  Kempin); Lions (Tavis Hackathorn)
 
-Coaches missing (blank): Bobcats, Wolfpack (1st-2nd B), Raiders, Buckeyes (3rd-4th B). Coaches on 2 teams: Wyatt Morgan (Longhorns, Raptors), Jesse Kangas (Lady Razorbacks, Suns), Kevin Juhl (Eagles, Lady Monarchs). Some names have double spaces (e.g. "Erin  Friesen") — trim/collapse.
+Coaches on 2 teams: Wyatt Morgan (Longhorns, Raptors), Jesse Kangas (Lady Razorbacks, Suns), Kevin Juhl (Eagles, Lady Monarchs). Some names have double spaces (e.g. "Erin  Friesen") — trim/collapse.
 
 ### Game schedule
 Columns: RoundNumber, TeamGroupNumber, Date, DivisionName, HomeTeam, AwayTeam, StartTime, EndTime, FacilityName, Home/AwayTeamHeadCoachName, GameReferees (always empty). One row per game.
@@ -32,7 +32,7 @@ Mon/Tue/Thu (+ some Wed), 9 weeks 1/4–3/4/2027, 5–9 PM hourly, courts WEST 1
 
 ## Cheer — 4 grade bands, 10 squads
 - 1st - 2nd Grade Girls: 4 squads: Shining Lights (Alivia Deweerd); Sparklers (Kathy  Wolfe); Faith Fusion (Hannah  Gorter); Grace United (Rachel Inloes)
-- 3rd-4th Grade Girls: 3 squads: Cheer Angels (Penny Linduff); Spirit Squad (Amanda Russell); Firecrackers (Cara Middleton)
+- 3rd-4th Grade Girls: 3 squads: Cheer Angels (Cara Middleton); Spirit Squad (Amanda Russell); Firecrackers (Penny Linduff)
 - 5th-6th Grade Girls: 1 squads: Momentum (Kristin Thomas)
 - Kindergarten: 2 squads: Heavenly Halos (Suzie  Carson); Heavenly Hype (Bethany Morgan)
 - No 1st-2nd/3rd-4th/5th-6th *Boys* cheer (expected). Division name in cheer files is "1st - 2nd Grade Girls" (spaces) vs basketball "1st-2nd Grade Girls" — normalize.
@@ -43,4 +43,4 @@ Mon/Tue/Thu (+ some Wed), 9 weeks 1/4–3/4/2027, 5–9 PM hourly, courts WEST 1
 - 16 Friday 8:15 PM games end 9:15 PM — past a 9 PM limit.
 - Saturday cheer at "Game Court - Full" overlaps basketball games on East/West courts at the same times (e.g. 10 AM Sparklers vs 1-2B games) and 5th-6th "Full" basketball games 2–7 PM overlap cheer 2–5 PM on "Game Court - Full" — the same facility name is double-booked if Full means the whole gym. Probably cheer performs at those games; confirm.
 - Division names have trailing spaces ("3rd-4th Grade Boys ", "5th-6th Grade Girls "); "Room 22 " trailing space.
-- Missing coaches (4 bball teams), no referees. Practice courts (WEST/EAST 1/2) differ from game court names.
+- No referees. Practice courts (WEST/EAST 1/2) differ from game court names.
