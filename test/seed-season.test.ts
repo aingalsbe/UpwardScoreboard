@@ -68,7 +68,7 @@ test('real CSVs match the 2027 counts', () => {
   assert.ok([...plays.values()].every((n) => n === 8));
 });
 
-test('normalization, courts, blank coaches, and the Spirit Squad warning', () => {
+test('normalization, courts, coaches, and the Spirit Squad warning', () => {
   assert.equal(normalizeSpaces('Erin  Friesen'), 'Erin Friesen');
   assert.equal(normalizeSpaces(' Room 22 '), 'Room 22');
   assert.equal(normalizeDivisionName('1st - 2nd Grade Girls'), '1st-2nd Grade Girls');
@@ -90,10 +90,14 @@ test('normalization, courts, blank coaches, and the Spirit Squad warning', () =>
   const coachOf = (division: string, name: string) => plan.teams.find((t) => t.division === division && t.name === name)?.coach;
   assert.equal(coachOf('1st-2nd Grade Girls', 'Lady Hurricanes'), 'Heather Mitchell');
   assert.equal(coachOf('1st-2nd Grade Girls', 'Lady Terrapins'), 'Kevin Shell');
-  assert.equal(coachOf('1st-2nd Grade Boys', 'Wolfpack'), null);
-  assert.equal(coachOf('3rd-4th Grade Boys', 'Buckeyes'), null);
+  assert.equal(coachOf('1st-2nd Grade Boys', 'Bobcats'), 'Jacob Moldrup');
+  assert.equal(coachOf('1st-2nd Grade Boys', 'Wolfpack'), 'Mark Truitt');
+  assert.equal(coachOf('3rd-4th Grade Boys', 'Buckeyes'), 'Zach Taylor');
+  assert.equal(coachOf('3rd-4th Grade Boys', 'Raiders'), 'Jeff Daniels');
   const blanks = plan.teams.filter((t) => t.coach == null).map((t) => t.name).sort();
-  assert.deepEqual(blanks, ['Bobcats', 'Buckeyes', 'Raiders', 'Wolfpack']);
+  assert.deepEqual(blanks, []);
+  assert.ok(plan.cheerSquads.some((s) => s.name === 'Cheer Angels' && s.coach === 'Cara Middleton'));
+  assert.ok(plan.cheerSquads.some((s) => s.name === 'Firecrackers' && s.coach === 'Penny Linduff'));
   for (const t of [...plan.teams, ...plan.cheerSquads]) {
     if (t.coach) {
       assert.ok(t.coach.length <= 30, t.coach);
@@ -274,9 +278,14 @@ test('dry-run writes nothing, a mid-import failure rolls back, two real imports 
   const rules = Number((await db.pool.query(`SELECT count(*)::int AS n FROM games WHERE (rules->>'periodLengthMs')::int = 360000 AND (rules->>'periods')::int = 6 AND duration_min = 60`)).rows[0].n);
   assert.equal(rules, 208);
   assert.equal(Number((await db.pool.query('SELECT count(*)::int AS n FROM game_events')).rows[0].n), 0);
-  assert.equal(Number((await db.pool.query(`SELECT count(*)::int AS n FROM teams WHERE coach IS NULL`)).rows[0].n), 4);
-  const nullNames = (await db.pool.query(`SELECT name FROM teams WHERE coach IS NULL ORDER BY name`)).rows.map((r: { name: string }) => r.name);
-  assert.deepEqual(nullNames, ['Bobcats', 'Buckeyes', 'Raiders', 'Wolfpack']);
+  assert.equal(Number((await db.pool.query(`SELECT count(*)::int AS n FROM teams WHERE coach IS NULL`)).rows[0].n), 0);
+  const coachRows = (await db.pool.query(`SELECT name, coach FROM teams WHERE name = ANY($1) ORDER BY name`, [['Bobcats', 'Buckeyes', 'Raiders', 'Wolfpack']])).rows as { name: string; coach: string }[];
+  assert.deepEqual(coachRows, [
+    { name: 'Bobcats', coach: 'Jacob Moldrup' },
+    { name: 'Buckeyes', coach: 'Zach Taylor' },
+    { name: 'Raiders', coach: 'Jeff Daniels' },
+    { name: 'Wolfpack', coach: 'Mark Truitt' },
+  ]);
   const shotA = await season.seasonSnapshot(db.pool);
 
   const second = await season.seedSeason({});
